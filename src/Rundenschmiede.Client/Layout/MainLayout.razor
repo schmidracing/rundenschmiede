@@ -1,42 +1,53 @@
+@* Hauptlayout nach Design (docs/design/bildschirme/Nav.dc.html, NavFuss.dc.html): Menü links, Inhalt rechts.
+   Am Handy steht das Menü über dem Inhalt und ist eingeklappt (Knopf „Menü“). *@
 @inherits LayoutComponentBase
 @implements IDisposable
-@inject Darstellung Darstellung
+@inject NavigationManager Navigation
 
-<MudLayout>
-    <MudAppBar Elevation="1" Dense="false">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
-                       OnClick="() => _drawerOffen = !_drawerOffen" aria-label="Navigation ein-/ausblenden" />
-        <MudLink Href="" Underline="Underline.None" Color="Color.Inherit" Class="d-flex align-center ml-1 mr-4">
-            <MudIcon Icon="@Icons.Material.Filled.SportsScore" Class="marke-icon mr-2" />
-            <MudText Typo="Typo.h6" Class="marke d-none d-sm-flex">Rundenschmiede</MudText>
-        </MudLink>
-        <OrgAuswahlMenue />
-        <MudSpacer />
-        <MudTooltip Text="@(Darstellung.Dunkel ? "Helles Design" : "Dunkles Design")">
-            <MudIconButton Icon="@(Darstellung.Dunkel ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
-                           Color="Color.Inherit" OnClick="Darstellung.UmschaltenAsync" aria-label="Hell/Dunkel umschalten" />
-        </MudTooltip>
-        <BenutzerMenue />
-    </MudAppBar>
+<div class="rs-layout">
+    <aside class="rs-sidebar @(_menueOffen ? "rs-sidebar--offen" : "")">
+        <div class="rs-sidebar-kopf">
+            <Marke />
+            <button type="button" class="rs-menue-knopf" aria-expanded="@(_menueOffen ? "true" : "false")"
+                    aria-controls="hauptmenue" @onclick="() => _menueOffen = !_menueOffen">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    @if (_menueOffen)
+                    {
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    }
+                    else
+                    {
+                        <path d="M4 7h16M4 12h16M4 17h16" />
+                    }
+                </svg>
+                Menü
+            </button>
+        </div>
+        <div id="hauptmenue" class="rs-sidebar-inhalt">
+            <NavMenu />
+            <div class="rs-sidebar-footer">
+                <NavFuss />
+            </div>
+        </div>
+    </aside>
 
-    <MudDrawer @bind-Open="_drawerOffen" ClipMode="DrawerClipMode.Always" Variant="@DrawerVariant.Responsive"
-               Breakpoint="Breakpoint.Md" Elevation="1">
-        <NavMenu />
-    </MudDrawer>
-
-    <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.Large" Class="py-4 px-2 px-sm-4">
-            @Body
-        </MudContainer>
-    </MudMainContent>
-</MudLayout>
+    <main class="rs-main">
+        @Body
+    </main>
+</div>
 
 @code {
-    private bool _drawerOffen = true;
+    private bool _menueOffen;
 
-    protected override void OnInitialized() => Darstellung.Geaendert += BeiAenderung;
+    protected override void OnInitialized() => Navigation.LocationChanged += BeiNavigation;
 
-    private void BeiAenderung() => InvokeAsync(StateHasChanged);
+    // Am Handy nach dem Antippen eines Menüpunkts wieder einklappen
+    private void BeiNavigation(object? sender, LocationChangedEventArgs e)
+    {
+        if (!_menueOffen) return;
+        _menueOffen = false;
+        InvokeAsync(StateHasChanged);
+    }
 
-    public void Dispose() => Darstellung.Geaendert -= BeiAenderung;
+    public void Dispose() => Navigation.LocationChanged -= BeiNavigation;
 }

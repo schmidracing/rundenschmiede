@@ -1,0 +1,20 @@
+@* Rundenzeit in Barlow Condensed mit Komma (52,184) und Farblogik. Ohne Wert: „—“. *@
+<span class="rs-time @Klasse @Class" style="@(Groesse is { } g ? $"font-size: {g}px;" : null)">@(Ms is { } ms ? Zeitformat.Anzeige(ms) : "—")</span>
+
+@code {
+    [Parameter] public int? Ms { get; set; }
+    [Parameter] public ZeitArt Art { get; set; }
+
+    /// <summary>Schriftgröße in px, z. B. 30 für Kacheln, 18 in Tabellen. Ohne Angabe: geerbt.</summary>
+    [Parameter] public int? Groesse { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    private string Klasse => Art switch
+    {
+        ZeitArt.Bestzeit => "rs-time--best",
+        ZeitArt.PersoenlicheBestzeit => "rs-time--pb",
+        ZeitArt.Langsamer => "rs-slower",
+        _ => "",
+    };
+}

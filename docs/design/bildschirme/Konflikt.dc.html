@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rundenschmiede – Synchronisations-Konflikt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F11}
+a{color:#FF8A5C;text-decoration:none}a:hover{color:#FFB020}
+td,th{padding:12px 14px;text-align:left;white-space:nowrap}
+.card{background:#1C1F24;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;text-transform:uppercase}
+.h1{margin:0;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800;font-size:44px;line-height:1;text-transform:uppercase}
+.lab{font-size:13px;color:#9BA1AB}
+.num{font-family:'Barlow Condensed',sans-serif;font-weight:800}
+.btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#FF5A1F;color:#0E0F11;font:inherit;font-size:15px;font-weight:600}
+.btn2{min-height:44px;padding:0 16px;border:1px solid #3A3F47;border-radius:10px;background:transparent;color:#F5F6F7;font:inherit;font-size:15px}
+.inp{min-height:44px;box-sizing:border-box;border:0;border-radius:10px;background:#2A2E35;color:#F5F6F7;padding:0 14px;font:inherit;font-size:15px;width:100%}
+.chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#2A2E35;color:#C9CDD3}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px; background: #0E0F11; color: #F5F6F7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 12px">
+  <div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px">
+    <svg width="42" height="28" viewBox="0 0 132 88" aria-hidden="true"><path d="M4 30h14M0 42h18M8 54h12" stroke="#9BA1AB" stroke-width="5" stroke-linecap="round"/><path d="M26 22H116V32C108 38 98 41 90 42L82 56H92V68H44V56H54L46 42C36 41 28 37 24 32Z" fill="#FF5A1F"/><g fill="#0E0F11"><rect x="40" y="22" width="8" height="7"/><rect x="56" y="22" width="8" height="7"/><rect x="72" y="22" width="8" height="7"/><rect x="88" y="22" width="8" height="7"/><rect x="48" y="29" width="8" height="7"/><rect x="64" y="29" width="8" height="7"/><rect x="80" y="29" width="8" height="7"/></g></svg>
+    <span class="chip" style="color: #3DDC84">● Wieder online</span>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 4px"><h1 class="h2" style="font-size: 28px">Upload fast fertig</h1><div style="font-size: 14px; color: #C9CDD3">3 von 4 Änderungen wurden hochgeladen. Bei einer brauchen wir dich.</div></div>
+  <div class="card" style="padding: 14px; gap: 6px"><div class="lab">Automatisch zusammengeführt</div><div style="font-size: 14px">Notiz (PC) + Reifendruck (Handy) übernommen.</div></div>
+  <div class="card" style="padding: 14px; gap: 10px; box-shadow: inset 0 0 0 2px #FF5A1F">
+    <div style="font-weight: 600; font-size: 15px">Gleiches Feld zweimal geändert</div>
+    <div class="lab">Training 2 · Stint 2 · Ritzel</div>
+    <label style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 10px; background: #24282E; font-size: 14px"><input type="radio" name="k" checked style="width: 20px; height: 20px; margin: 0; accent-color: #FF5A1F"><span style="flex: 1"><strong>Handy: 12</strong><br><span style="color: #9BA1AB">dein Eintrag, 14:32 · neuer</span></span><span class="chip" style="color: #FF8A5C">Vorschlag</span></label>
+    <label style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 10px; background: #24282E; font-size: 14px"><input type="radio" name="k" style="width: 20px; height: 20px; margin: 0; accent-color: #FF5A1F"><span style="flex: 1"><strong>Server: 11</strong><br><span style="color: #9BA1AB">@max (Mechaniker), 14:10</span></span></label>
+  </div>
+  <div class="card" style="padding: 14px; gap: 8px">
+    <div style="font-weight: 600; font-size: 15px">Woanders gelöscht</div>
+    <div style="font-size: 14px; color: #C9CDD3">„Notiz zu Runde 7“ wurde am PC gelöscht, du hast sie offline geändert.</div>
+    <div style="display: flex; gap: 8px"><button class="btn2" type="button" style="flex: 1">Löschen lassen</button><button class="btn2" type="button" style="flex: 1">Wiederherstellen</button></div>
+  </div>
+  <button class="btn" type="button" style="margin-top: auto; min-height: 52px">Auswahl übernehmen &amp; hochladen</button>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

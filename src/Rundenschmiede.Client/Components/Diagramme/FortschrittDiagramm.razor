@@ -1,8 +1,6 @@
 @* Saison-Fortschritt einer Strecke und Fahrzeugklasse: Bestzeit, Ø beste 5 und persönliche Bestzeit je Veranstaltung.
    Neue Bestzeiten sind in der Beschriftung der x-Achse mit ★ markiert. Kapselt die Diagramm-Bibliothek (MudChart). *@
 @using System.Globalization
-@implements IDisposable
-@inject Darstellung Darstellung
 
 @if (Reihe.Punkte.Count == 0)
 {
@@ -26,24 +24,16 @@ else
     private string[] _beschriftungen = [];
     private LineChartOptions _optionen = new();
     private FortschrittReiheDto? _aufgebaut;
-    private bool? _dunkel;
-
-    protected override void OnInitialized() => Darstellung.Geaendert += BeiDarstellung;
-
-    public void Dispose() => Darstellung.Geaendert -= BeiDarstellung;
-
-    private void BeiDarstellung() => InvokeAsync(() => { Aufbauen(); StateHasChanged(); });
 
     protected override void OnParametersSet()
     {
-        if (!ReferenceEquals(_aufgebaut, Reihe) || _dunkel != Darstellung.Dunkel)
+        if (!ReferenceEquals(_aufgebaut, Reihe))
             Aufbauen();
     }
 
     private void Aufbauen()
     {
         _aufgebaut = Reihe;
-        _dunkel = Darstellung.Dunkel;
         var punkte = Reihe.Punkte;
         var mehrereJahre = punkte.Select(p => p.Datum.Year).Distinct().Count() > 1;
 
@@ -60,7 +50,7 @@ else
             new ChartSeries<double> { Name = "Persönliche Bestzeit", Data = new ChartData<double>(punkte.Select(p => (double?)p.BisherBesteMs).ToList()) },
         ];
 
-        var farben = DiagrammFarben.Palette(Darstellung.Dunkel);
+        var farben = DiagrammFarben.Palette;
         _optionen = new LineChartOptions
         {
             ChartPalette = [farben[0], farben[1], farben[2]],

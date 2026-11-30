@@ -1,7 +1,4 @@
-﻿@implements IDisposable
-@inject Darstellung Darstellung
-
-<MudThemeProvider @ref="_themeProvider" Theme="_theme" IsDarkMode="Darstellung.Dunkel" />
+<MudThemeProvider Theme="_theme" IsDarkMode="true" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -23,18 +20,6 @@
 </CascadingAuthenticationState>
 
 @code {
+    // Nur dunkles Design (docs/design/DESIGN.md)
     private readonly MudTheme _theme = RundenschmiedeTheme.Erstellen();
-    private MudThemeProvider _themeProvider = null!;
-
-    protected override void OnInitialized() => Darstellung.Geaendert += BeiAenderung;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            await Darstellung.InitialisierenAsync(() => _themeProvider.GetSystemDarkModeAsync());
-    }
-
-    private void BeiAenderung() => InvokeAsync(StateHasChanged);
-
-    public void Dispose() => Darstellung.Geaendert -= BeiAenderung;
 }

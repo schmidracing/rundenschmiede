@@ -1,34 +1,70 @@
+@* Hauptmenü (Design: Nav.dc.html). Aktiver Punkt mit orangem Strich links (.rs-nav-link.active). *@
 @implements IDisposable
 @inject OrgAuswahl OrgAuswahl
+@inject AktuellerBenutzer Benutzer
 
-<MudNavMenu Class="py-2" Color="Color.Secondary">
-    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Start</MudNavLink>
-    <MudNavLink Href="veranstaltungen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Flag">Veranstaltungen</MudNavLink>
-    <MudNavLink Href="auswertung" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">Auswertung</MudNavLink>
-    <MudNavLink Href="fahrzeuge" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsCar">Fahrzeuge</MudNavLink>
-    <MudNavLink Href="strecken" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Route">Strecken</MudNavLink>
-    <MudNavLink Href="logbuch" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MenuBook">Mein Logbuch</MudNavLink>
-
-    @if (OrgAuswahl.IstOrgAdmin)
+<nav aria-label="Hauptmenü" class="rs-nav">
+    @if (OrgAuswahl.Aktuelle is { } aktuell)
     {
-        <MudDivider Class="my-2" />
-        <MudText Typo="Typo.overline" Class="px-4 nav-bereich">Verwaltung</MudText>
-        <MudNavLink Href="verwaltung/teams" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Groups">Teams &amp; Mitglieder</MudNavLink>
-        <MudNavLink Href="verwaltung/einladungen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MailOutline">Einladungen</MudNavLink>
+        @if (OrgAuswahl.HatMehrere)
+        {
+            <label class="rs-nav-org">
+                Organisation
+                <select class="rs-input" value="@aktuell.Id" @onchange="OrgWechselnAsync">
+                    @foreach (var org in OrgAuswahl.Organisationen.OrderBy(o => o.Name))
+                    {
+                        <option value="@org.Id">@org.Name</option>
+                    }
+                </select>
+            </label>
+        }
+        else
+        {
+            <div class="rs-nav-org">
+                Organisation
+                <span class="rs-nav-org-name">@aktuell.Name</span>
+            </div>
+        }
     }
 
-    <AuthorizeView Policy="@AuthZustand.PlattformAdminRichtlinie">
-        <MudDivider Class="my-2" />
-        <MudText Typo="Typo.overline" Class="px-4 nav-bereich">Plattform</MudText>
-        <MudNavLink Href="plattform/organisationen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Domain">Organisationen</MudNavLink>
-        <MudNavLink Href="plattform/streckenvorschlaege" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AddLocationAlt">Streckenvorschläge</MudNavLink>
-    </AuthorizeView>
-</MudNavMenu>
+    <div class="rs-nav-links">
+        <NavLink class="rs-nav-link" href="" Match="NavLinkMatch.All">Übersicht</NavLink>
+        <NavLink class="rs-nav-link" href="veranstaltungen">Veranstaltungen</NavLink>
+        <NavLink class="rs-nav-link" href="auswertung">Auswertung</NavLink>
+        @if (OrgAuswahl.IstOrgAdmin)
+        {
+            <NavLink class="rs-nav-link" href="verwaltung/teams">Teams &amp; Fahrer</NavLink>
+            <NavLink class="rs-nav-link" href="verwaltung/einladungen">Einladungen</NavLink>
+        }
+        <NavLink class="rs-nav-link" href="fahrzeuge">Fahrzeuge &amp; Setups</NavLink>
+        <NavLink class="rs-nav-link" href="strecken">Strecken</NavLink>
+        <NavLink class="rs-nav-link" href="logbuch">Mein Logbuch</NavLink>
+        @if (Benutzer.IstPlattformAdmin)
+        {
+            <NavLink class="rs-nav-link" href="plattform/organisationen">Plattform-Admin</NavLink>
+            <NavLink class="rs-nav-link" href="plattform/streckenvorschlaege">Streckenvorschläge</NavLink>
+        }
+    </div>
+</nav>
 
 @code {
-    protected override void OnInitialized() => OrgAuswahl.Geaendert += BeiAenderung;
+    protected override void OnInitialized()
+    {
+        OrgAuswahl.Geaendert += BeiAenderung;
+        Benutzer.Geaendert += BeiAenderung;
+    }
+
+    private async Task OrgWechselnAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+            await OrgAuswahl.WaehlenAsync(id);
+    }
 
     private void BeiAenderung() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => OrgAuswahl.Geaendert -= BeiAenderung;
+    public void Dispose()
+    {
+        OrgAuswahl.Geaendert -= BeiAenderung;
+        Benutzer.Geaendert -= BeiAenderung;
+    }
 }

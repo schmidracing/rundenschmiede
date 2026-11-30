@@ -3,7 +3,6 @@
 @implements IDisposable
 @inject OrgAuswahl OrgAuswahl
 @inject AuswertungApi Api
-@inject Darstellung Darstellung
 
 <PageTitle>Stint-Vergleich · Rundenschmiede</PageTitle>
 
@@ -92,7 +91,7 @@ else
     }
     else
     {
-        var farben = DiagrammFarben.Palette(Darstellung.Dunkel);
+        var farben = DiagrammFarben.Palette;
         <MudText Typo="Typo.h6" Class="mb-2">Kennzahlen</MudText>
         <MudGrid Spacing="2" Class="mb-4">
             @for (var i = 0; i < _vergleich.Stints.Count; i++)
@@ -227,7 +226,6 @@ else
     protected override async Task OnInitializedAsync()
     {
         OrgAuswahl.Geaendert += BeiOrgWechsel;
-        Darstellung.Geaendert += BeiDarstellung;
         await OrgAuswahl.BereitAsync();
         _bereit = true;
     }
@@ -242,12 +240,9 @@ else
         StateHasChanged();
     });
 
-    private void BeiDarstellung() => InvokeAsync(StateHasChanged);
-
     public void Dispose()
     {
         OrgAuswahl.Geaendert -= BeiOrgWechsel;
-        Darstellung.Geaendert -= BeiDarstellung;
     }
 
     private bool IstGewaehlt(Guid id) => _gewaehlt.Any(s => s.Id == id);

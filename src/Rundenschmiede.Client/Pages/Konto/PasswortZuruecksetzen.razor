@@ -37,7 +37,7 @@
                               autocomplete="new-password" Immediate="true" />
                 <MudTextField @bind-Value="_modell.Wiederholung" For="() => _modell.Wiederholung" Label="Passwort wiederholen"
                               InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="new-password" Immediate="true" />
-                <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Passwort speichern" />
+                <FehlerUndKnopf Fehler="@_fehler" Laeuft="_laeuft" Text="Passwort speichern" />
             </MudStack>
         </EditForm>
 

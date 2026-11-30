@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rundenschmiede – Menü unten</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; padding: 16px 20px 20px; background: #16181C; color: #F5F6F7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #2A2E35">
+  <div style="display: flex; align-items: center; gap: 10px">
+    <span style="width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; background: #2A2E35; display: flex; align-items: center; justify-content: center; font-weight: 600">F</span>
+    <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 14px"><span style="font-weight: 600">@florian</span><span style="font-size: 12px; color: #9BA1AB">Teamleiter</span></div>
+    <a href="Login.dc.html" aria-label="Abmelden" style="width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #C9CDD3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+  </div>
+  <div style="font-size: 12px; color: #9BA1AB">Rundenschmiede · Version {{version}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"version":{"editor":"text","default":"0.1.0"},"$preview":{"width":260,"height":130}}'>
+class Component extends DCLogic {
+  renderVals() { return { version: this.props.version ?? '0.1.0' }; }
+}
+</script>
+</body>
+</html>

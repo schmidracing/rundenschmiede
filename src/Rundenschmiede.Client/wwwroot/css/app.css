@@ -1,13 +1,13 @@
 .valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+    outline: 1px solid var(--rs-pb);
 }
 
 .invalid {
-    outline: 1px solid red;
+    outline: 1px solid #FF5C5C;
 }
 
 .validation-message {
-    color: red;
+    color: #FF5C5C;
 }
 
 #blazor-error-ui {
@@ -52,14 +52,14 @@
 
     .loading-progress circle {
         fill: none;
-        stroke: #e0e0e0;
+        stroke: var(--rs-steel);
         stroke-width: 0.6rem;
         transform-origin: 50% 50%;
         transform: rotate(-90deg);
     }
 
         .loading-progress circle:last-child {
-            stroke: #e10600;
+            stroke: var(--rs-accent);
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -95,28 +95,9 @@ code {
     white-space: nowrap;
 }
 
-.marke {
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    font-style: italic;
-}
 
-.marke-icon {
-    color: #e10600;
-}
 
-.org-name {
-    max-width: 40vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
 
-.nav-bereich {
-    display: block;
-    color: var(--mud-palette-text-secondary);
-}
 
 .cursor-pointer {
     cursor: pointer;
@@ -384,3 +365,94 @@ code {
     border-radius: 50%;
     margin-right: 4px;
 }
+
+/* =====================================================================
+   Design (docs/design): Layout, Menü und Anpassung von MudBlazor.
+   Farben nur über die Variablen --rs-* aus rundenschmiede.css.
+   ===================================================================== */
+
+body { font-size: 15px; }
+h1:focus { outline: none; }
+
+/* ---------- Hauptlayout ---------- */
+.rs-sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; flex: 0 0 260px; }
+.rs-sidebar-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 28px 20px 0; }
+.rs-sidebar-inhalt { display: flex; flex-direction: column; flex: 1 1 auto; }
+.rs-main { max-width: 1400px; }
+.rs-menue-knopf { display: none; }
+
+
+.rs-nav { padding: 24px 20px; display: flex; flex-direction: column; gap: 24px; }
+.rs-nav-org { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--rs-muted); }
+.rs-nav-org .rs-input { font-size: 14px; border-radius: 8px; }
+.rs-nav-org-name { font-size: 14px; color: var(--rs-text); font-weight: 600; }
+.rs-nav-links { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.rs-nav-link:hover { color: var(--rs-text); background: var(--rs-surface); }
+.rs-nav-link.active:hover { background: var(--rs-steel); }
+
+.rs-navfuss { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--rs-steel); }
+.rs-navfuss-zeile { display: flex; align-items: center; gap: 6px; }
+.rs-navfuss-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 14px; margin-left: 4px; }
+.rs-navfuss-benutzer { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-avatar { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; background: var(--rs-steel); display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.rs-icon-knopf { width: 44px; height: 44px; flex: 0 0 44px; border: 0; border-radius: 8px; background: transparent; color: var(--rs-text-2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rs-icon-knopf:hover { background: var(--rs-steel); color: var(--rs-text); }
+
+/* Handy: Menü über dem Inhalt, eingeklappt */
+@media (max-width: 799.98px) {
+    .rs-layout { flex-direction: column; flex-wrap: nowrap; }
+    .rs-sidebar { position: static; height: auto; flex: 0 0 auto; overflow: visible; }
+    .rs-sidebar-kopf { padding: 12px 16px; }
+    .rs-menue-knopf { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--rs-border); border-radius: var(--rs-radius); background: transparent; color: var(--rs-text); font: inherit; font-size: 15px; cursor: pointer; }
+    .rs-sidebar-inhalt { display: none; }
+    .rs-sidebar--offen .rs-sidebar-inhalt { display: flex; }
+    .rs-nav { padding: 8px 16px 16px; }
+    .rs-main { padding: 16px; gap: 16px; }
+    .rs-h1 { font-size: 34px; }
+}
+
+/* Anmelden, Einladung: Marke links, Formular rechts; am Handy untereinander */
+.rs-leer { min-height: 100vh; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 48px; padding: 32px 16px; box-sizing: border-box; }
+.rs-leer-marke { display: flex; flex-direction: column; gap: 12px; }
+.rs-leer-inhalt { flex: 0 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- Seitenbausteine (Components/Design) ---------- */
+.rs-seitenkopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.rs-seitenkopf-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rs-seitenkopf-unterzeile { font-size: 15px; color: var(--rs-text-2); }
+.rs-seitenkopf-aktionen { display: flex; flex-wrap: wrap; gap: 10px; }
+.rs-card-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.rs-card-aktionen { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 14px; }
+.rs-kachel-wert { font-size: 30px; }
+.rs-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.rs-abstand { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs-time { white-space: nowrap; }
+.rs-btn:hover { filter: brightness(1.08); color: var(--rs-bg); }
+.rs-btn--secondary:hover { background: var(--rs-steel); color: var(--rs-text); filter: none; }
+.rs-btn:focus-visible, .rs-nav-link:focus-visible, .rs-icon-knopf:focus-visible, .rs-menue-knopf:focus-visible {
+    outline: 2px solid var(--rs-accent-text); outline-offset: 2px;
+}
+
+/* ---------- MudBlazor an das Design anpassen ---------- */
+.mud-input, .mud-button-root, .mud-table, .mud-chip { font-family: var(--rs-font); }
+.mud-paper:not(.mud-popover):not(.mud-dialog):not(.mud-snackbar) { border-radius: var(--rs-radius-card); }
+.mud-paper.mud-elevation-1, .mud-paper.mud-elevation-2 { box-shadow: none; }
+.mud-dialog { border-radius: var(--rs-radius-card); }
+.mud-button-root.mud-button { min-height: 44px; border-radius: var(--rs-radius); }
+.mud-button-filled.mud-button-filled-primary { color: var(--rs-bg); }
+.mud-button-outlined { border-color: var(--rs-border); }
+.mud-icon-button { min-width: 44px; min-height: 44px; }
+/* Eingabefelder wie .rs-input: Stahl-Fläche, kein Rahmen, Fokus orange */
+.mud-input.mud-input-outlined { background: var(--rs-steel); border-radius: var(--rs-radius); }
+.mud-input.mud-input-outlined .mud-input-outlined-border { border-color: transparent; }
+.mud-input.mud-input-outlined:hover .mud-input-outlined-border { border-color: var(--rs-border); }
+.mud-input.mud-input-outlined.mud-input-adorned-start, .mud-input.mud-input-outlined.mud-input-adorned-end { background: var(--rs-steel); }
+.mud-input-control > .mud-input-control-input-container > .mud-input-label-outlined.mud-input-label-inputcontrol { background: transparent; }
+.mud-table-root .mud-table-head .mud-table-cell { color: var(--rs-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.mud-table-container { overflow-x: auto; }
+.mud-chip { font-weight: 600; }
+.mud-tabs-tabbar { background: transparent; }
+.mud-alert { border-radius: var(--rs-radius); }
+/* Texte mit Color.Secondary sind Hinweise: grau wie .rs-label. Knöpfe mit Color.Secondary bleiben orange. */
+.mud-typography.mud-secondary-text:not(.mud-link) { color: var(--rs-muted) !important; }
+.mud-link.mud-secondary-text, .mud-link.mud-primary-text { color: var(--rs-accent-text) !important; }

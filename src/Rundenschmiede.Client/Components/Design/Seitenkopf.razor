@@ -1,0 +1,31 @@
+@* Seitenkopf nach Design: kleine Oberzeile (Organisation, Brotkrumen), große kursive Überschrift, Aktionen rechts. *@
+<header class="rs-seitenkopf">
+    <div class="rs-seitenkopf-text">
+        @if (Oberzeile is not null)
+        {
+            <div class="rs-label">@Oberzeile</div>
+        }
+        <h1 class="rs-h1">@Titel</h1>
+        @if (Unterzeile is not null)
+        {
+            <div class="rs-seitenkopf-unterzeile">@Unterzeile</div>
+        }
+    </div>
+    @if (Aktionen is not null)
+    {
+        <div class="rs-seitenkopf-aktionen">@Aktionen</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Titel { get; set; } = "";
+
+    /// <summary>Kleine Zeile über dem Titel, z. B. Organisation oder „Veranstaltungen › Rennwochenende“.</summary>
+    [Parameter] public RenderFragment? Oberzeile { get; set; }
+
+    /// <summary>Zeile unter dem Titel, z. B. Wetter und Klasse.</summary>
+    [Parameter] public RenderFragment? Unterzeile { get; set; }
+
+    /// <summary>Knöpfe rechts (am Handy darunter).</summary>
+    [Parameter] public RenderFragment? Aktionen { get; set; }
+}

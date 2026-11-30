@@ -20,7 +20,7 @@
             <MudTextField @bind-Value="_modell.Passwort" For="() => _modell.Passwort" Label="Passwort" InputType="InputType.Password"
                           Variant="Variant.Outlined" autocomplete="current-password" Immediate="true" />
 
-            <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Anmelden" />
+            <FehlerUndKnopf Fehler="@_fehler" Laeuft="_laeuft" Text="Anmelden" />
         </MudStack>
     </EditForm>
 

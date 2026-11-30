@@ -1,7 +1,5 @@
 @* Rundenverlauf als Liniendiagramm: je Eintrag eine Linie, x = laufende Runde, y = Rundenzeit.
    Ungültige Runden sind Lücken in der Linie. Kapselt die Diagramm-Bibliothek (MudChart), damit ein Wechsel leicht ist. *@
-@implements IDisposable
-@inject Darstellung Darstellung
 
 @if (_serien.Count == 0)
 {
@@ -33,24 +31,16 @@ else
     private LineChartOptions _optionen = new();
     private bool _hatUngueltige;
     private IReadOnlyList<RundenVerlaufDto>? _aufgebaut;
-    private bool? _dunkel;
-
-    protected override void OnInitialized() => Darstellung.Geaendert += BeiDarstellung;
-
-    public void Dispose() => Darstellung.Geaendert -= BeiDarstellung;
-
-    private void BeiDarstellung() => InvokeAsync(() => { Aufbauen(); StateHasChanged(); });
 
     protected override void OnParametersSet()
     {
-        if (!ReferenceEquals(_aufgebaut, Verlaeufe) || _dunkel != Darstellung.Dunkel)
+        if (!ReferenceEquals(_aufgebaut, Verlaeufe))
             Aufbauen();
     }
 
     private void Aufbauen()
     {
         _aufgebaut = Verlaeufe;
-        _dunkel = Darstellung.Dunkel;
 
         var anzahl = Verlaeufe.SelectMany(v => v.Runden).Select(r => r.Index).DefaultIfEmpty(0).Max();
         _beschriftungen = Enumerable.Range(1, anzahl).Select(i => i.ToString()).ToArray();
@@ -69,7 +59,7 @@ else
 
         _optionen = new LineChartOptions
         {
-            ChartPalette = DiagrammFarben.Palette(Darstellung.Dunkel),
+            ChartPalette = DiagrammFarben.Palette,
             YAxisToStringFunc = DiagrammAchse.Zeit,
             XAxisTitle = XAchse,
             XAxisLabelInterval = Math.Max(1, anzahl / 12),

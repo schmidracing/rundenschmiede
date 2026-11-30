@@ -38,6 +38,18 @@ Legende: `[x]` erledigt · `[ ]` offen · *(Agent X)* = zuständiger Subagent
 
 **Prüfpunkt mit Florian:** Ab hier ist die App fürs Team nutzbar. Vor den nächsten Phasen gemeinsam testen.
 
+- [x] Eigenes Passwort ändern (Wunsch aus dem Prüfpunkt)
+
+## Phase D: Design (Entwurf in `docs/design/`)
+
+- [x] **D0 Grundlage** *(Orchestrator)*: Farben/Schriften (lokal), Logos und Icons, nur dunkles Design, MudBlazor-Theme, Layout mit Menü links und Fuß, Bausteine `Components/Design/`, `Zeitformat.Anzeige`, Bildschirmfoto-Skript
+- [ ] **D1 Konto und Übersicht** *(Agent Design-Konto)*: Login, Einladung, Passwort, Übersicht (Startseite), Seite nicht gefunden
+- [ ] **D2 Renndaten** *(Agent Design-Renndaten)*: Veranstaltungen, Veranstaltung, Session mit Zeiten erfassen, Stints, Setup pro Stint
+- [ ] **D3 Auswertung** *(Agent Design-Auswertung)*: Session-Auswertung (Dashboard), Vergleich, Stint-Vergleich, Meine Auswertung, Diagramme
+- [ ] **D4 Verwaltung und Stammdaten** *(Agent Design-Verwaltung)*: Teams & Fahrer, Einladungen, Fahrzeuge & Setups, Strecken, Plattform-Admin
+
+Entwürfe für spätere Phasen: `Logbuch`, `Strecke` (Handy an der Strecke) → Phase 5/6, `Konflikt` → Phase 6, `Profil`, `Freigaben` → Phase 7.
+
 ## Phase 5: Privates Logbuch und Import (parallel)
 
 - [ ] **5A Privates Logbuch** *(MS4)*: eigene Fahrzeuge, Setups, Veranstaltungen, Sessions, private Strecken, Streckenvorschlag + Freigabe durch Plattform-Admin

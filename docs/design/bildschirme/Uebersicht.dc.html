@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rundenschmiede – Übersicht</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F11}
+a{color:#FF8A5C;text-decoration:none}a:hover{color:#FFB020}
+td,th{padding:12px 14px;text-align:left;white-space:nowrap}
+.card{background:#1C1F24;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;text-transform:uppercase}
+.h1{margin:0;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800;font-size:44px;line-height:1;text-transform:uppercase}
+.lab{font-size:13px;color:#9BA1AB}
+.num{font-family:'Barlow Condensed',sans-serif;font-weight:800}
+.btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#FF5A1F;color:#0E0F11;font:inherit;font-size:15px;font-weight:600}
+.btn2{min-height:44px;padding:0 16px;border:1px solid #3A3F47;border-radius:10px;background:transparent;color:#F5F6F7;font:inherit;font-size:15px}
+.inp{min-height:44px;box-sizing:border-box;border:0;border-radius:10px;background:#2A2E35;color:#F5F6F7;padding:0 14px;font:inherit;font-size:15px;width:100%}
+.chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#2A2E35;color:#C9CDD3}
+</style>
+</helmet>
+<div style="min-height: 1120px; display: flex; flex-wrap: wrap; background: #0E0F11; color: #F5F6F7; font-family: Inter, system-ui, sans-serif">
+<div style="flex: 1 1 220px; max-width: 100%; background: #16181C; display: flex; flex-direction: column"><dc-import name="Nav" active="Übersicht" hint-size="100%,760px"></dc-import><div style="margin-top: auto"><dc-import name="NavFuss" hint-size="100%,130px"></dc-import></div></div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+  <div style="display: flex; flex-direction: column; gap: 6px"><div class="lab">Montag, 30. November · <span style="color: #3DDC84">● synchronisiert</span></div><h1 class="h1">Übersicht</h1></div>
+  <a href="Erfassen.dc.html" class="btn" style="display: inline-flex; align-items: center; gap: 8px; color: #0E0F11"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Session erfassen</a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+  <section class="card" style="flex: 2 1 560px; min-width: 0; padding: 28px; gap: 18px; box-shadow: inset 4px 0 0 #FF5A1F">
+    <span class="chip" style="align-self: flex-start; color: #FF8A5C">Nächste Veranstaltung · in 12 Tagen</span>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div class="num" style="font-style: italic; font-size: 64px; line-height: 0.95; text-transform: uppercase">Wachauring</div>
+      <div style="font-size: 15px; color: #C9CDD3">Sa, 12. Dez · Training + Rennen · Team Kart · Kart #24</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px">
+      <div style="padding: 14px; border-radius: 10px; background: #24282E"><div class="lab">Deine Bestzeit hier</div><div class="num" style="font-size: 30px; color: #3DDC84">52,184</div></div>
+      <div style="padding: 14px; border-radius: 10px; background: #24282E"><div class="lab">Feld-Bestzeit</div><div class="num" style="font-size: 30px; color: #B57BFF">51,902</div></div>
+      <div style="padding: 14px; border-radius: 10px; background: #24282E"><div class="lab">Bestes Setup hier</div><div style="font-weight: 600; font-size: 15px; margin-top: 8px">Hinten 0,70 bar · Ritzel 12</div></div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px"><a href="Fahrzeuge.dc.html" class="btn" style="display: inline-flex; align-items: center; color: #0E0F11">Setup vorbereiten</a><a href="Dashboard.dc.html" class="btn2" style="display: inline-flex; align-items: center; color: #F5F6F7">Letztes Rennen dort ansehen</a></div>
+  </section>
+
+<sc-if value="{{istLeiter}}" hint-placeholder-val="{{ true }}">
+  <section class="card" style="flex: 1 1 300px; min-width: 0">
+    <h2 class="h2">Zu erledigen</h2>
+    <a href="Freigaben.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 10px; background: #24282E; color: #F5F6F7"><span>Freigaben warten auf dich</span><span class="num" style="font-size: 22px; color: #FF8A5C">2</span></a>
+    <a href="Profil.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 10px; background: #24282E; color: #F5F6F7"><span>Folge-Anfrage von @lena</span><span class="num" style="font-size: 22px; color: #FF8A5C">1</span></a>
+    <a href="Teams.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 10px; background: #24282E; color: #F5F6F7"><span>Einladung noch nicht angenommen</span><span class="num" style="font-size: 22px; color: #FFB020">1</span></a>
+    <div class="lab" style="margin-top: auto">Alles erledigt? Dann ab auf die Strecke.</div>
+  </section>
+</sc-if>
+<sc-if value="{{istFahrer}}" hint-placeholder-val="{{ false }}">
+  <section class="card" style="flex: 1 1 300px; min-width: 0">
+    <h2 class="h2">Neu für dich</h2>
+    <a href="Dashboard.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 10px; background: #24282E; color: #F5F6F7"><span>Ergebnis Rennen 1: Platz 2</span><span class="num" style="font-size: 20px; color: #3DDC84">PB</span></a>
+    <a href="Freigaben.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 10px; background: #24282E; color: #F5F6F7"><span>Mit dir geteilt</span><span class="num" style="font-size: 22px; color: #FF8A5C">1</span></a>
+    <a href="Profil.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 10px; background: #24282E; color: #F5F6F7"><span>Folge-Anfrage von @lena</span><span class="num" style="font-size: 22px; color: #FF8A5C">1</span></a>
+    <div class="lab" style="margin-top: auto">Die Rennen deines Teams trägt der Teamleiter ein.</div>
+  </section>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+  <section class="card" style="flex: 1 1 420px; min-width: 0">
+    <h2 class="h2">Deine Form</h2>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: #24282E">
+        <div style="flex: 1 1 auto; min-width: 0"><div style="font-weight: 600">Wachauring</div><div class="lab">Rotax Max Junior · 6 Sessions</div></div>
+        <svg width="90" height="30" viewBox="0 0 90 30" role="img" aria-label="Rundenzeiten werden schneller"><polyline fill="none" stroke="#3DDC84" stroke-width="2.5" points="0,26 18,22 36,20 54,14 72,10 90,4"/></svg>
+        <div style="text-align: right"><div class="num" style="font-size: 22px">52,184</div><div style="font-size: 12px; color: #3DDC84; font-weight: 600">−0,212</div></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: #24282E">
+        <div style="flex: 1 1 auto; min-width: 0"><div style="font-weight: 600">[Indoor-Kartbahn]</div><div class="lab">Leihkart · 3 Sessions</div></div>
+        <svg width="90" height="30" viewBox="0 0 90 30" role="img" aria-label="Rundenzeiten etwas schneller"><polyline fill="none" stroke="#3DDC84" stroke-width="2.5" points="0,20 30,16 60,18 90,10"/></svg>
+        <div style="text-align: right"><div class="num" style="font-size: 22px">38,912</div><div style="font-size: 12px; color: #3DDC84; font-weight: 600">−0,140</div></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: #24282E">
+        <div style="flex: 1 1 auto; min-width: 0"><div style="font-weight: 600">Salzburgring</div><div class="lab">Clio Cup · 2 Sessions</div></div>
+        <svg width="90" height="30" viewBox="0 0 90 30" role="img" aria-label="Rundenzeiten etwas langsamer"><polyline fill="none" stroke="#FFB020" stroke-width="2.5" points="0,12 90,16"/></svg>
+        <div style="text-align: right"><div class="num" style="font-size: 22px">1:31,820</div><div style="font-size: 12px; color: #FFB020; font-weight: 600">+0,310</div></div>
+      </div>
+    </div>
+    <a href="Profil.dc.html" style="font-size: 14px">Alle Strecken</a>
+  </section>
+
+  <section class="card" style="flex: 1 1 420px; min-width: 0">
+    <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="h2">Letzte Sessions</h2><a href="Veranstaltungen.dc.html" style="font-size: 14px">Alle anzeigen</a></div>
+    <div style="overflow-x: auto">
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+        <thead><tr style="color: #9BA1AB; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em"><th>Datum</th><th>Session</th><th>Bestzeit</th><th>Platz</th></tr></thead>
+        <tbody>
+          <tr style="border-top: 1px solid #2A2E35"><td>22. Nov</td><td><a href="Dashboard.dc.html" style="color: #F5F6F7; font-weight: 600">Rennen 1 · Wachauring</a></td><td class="num" style="font-size: 18px; color: #3DDC84">52,184</td><td>2 / 4</td></tr>
+          <tr style="border-top: 1px solid #2A2E35"><td>22. Nov</td><td><a href="Dashboard.dc.html" style="color: #F5F6F7; font-weight: 600">Qualifying · Wachauring</a></td><td class="num" style="font-size: 18px">52,396</td><td>2 / 4</td></tr>
+          <tr style="border-top: 1px solid #2A2E35"><td>15. Nov</td><td><a href="Logbuch.dc.html" style="color: #F5F6F7; font-weight: 600">Leihkart · Logbuch</a></td><td class="num" style="font-size: 18px">38,912</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="h2">Von Leuten, denen du folgst</h2><a href="Profil.dc.html" style="font-size: 14px">Bestenliste</a></div>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; font-size: 14px; color: #C9CDD3">
+    <div style="padding: 14px; border-radius: 10px; background: #24282E"><strong style="color: #F5F6F7">@jonas</strong> · neue Bestzeit Wachauring<div class="num" style="font-size: 24px; color: #B57BFF; margin-top: 4px">51,902</div></div>
+    <div style="padding: 14px; border-radius: 10px; background: #24282E"><strong style="color: #F5F6F7">@elias</strong> · Session geteilt<div style="margin-top: 6px; color: #F5F6F7">Leihkart · 41 Runden</div></div>
+    <div style="padding: 14px; border-radius: 10px; background: #24282E"><strong style="color: #F5F6F7">@max</strong> · Setup-Vorlage aktualisiert<div style="margin-top: 6px; color: #F5F6F7">„Standard Regen“</div></div>
+  </div>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"rolle":{"editor":"enum","options":["Teamleiter","Fahrer"],"default":"Teamleiter"},"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rolle = this.props.rolle ?? 'Teamleiter';
+    return { istLeiter: rolle === 'Teamleiter', istFahrer: rolle === 'Fahrer' };
+  }
+}
+</script>
+</body>
+</html>

@@ -36,7 +36,6 @@ builder.Services.AddScoped<Zwischenablage>();
 // Zustand der Oberfläche
 builder.Services.AddScoped<LokalerSpeicher>();
 builder.Services.AddScoped<OrgAuswahl>();
-builder.Services.AddScoped<Darstellung>();
 
 builder.Services.AddMudServices();
 

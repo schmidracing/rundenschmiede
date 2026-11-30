@@ -1,0 +1,30 @@
+@* Karte nach Design (.rs-card): optional Überschrift (h2) mit Aktionen rechts. *@
+<section class="rs-card @(Hervorgehoben ? "rs-card--highlight" : "") @Class" style="@Style" aria-label="@AriaLabel">
+    @if (Titel is not null || Aktionen is not null)
+    {
+        <div class="rs-card-kopf">
+            @if (Titel is not null)
+            {
+                <h2 class="rs-h2">@Titel</h2>
+            }
+            @if (Aktionen is not null)
+            {
+                <div class="rs-card-aktionen">@Aktionen</div>
+            }
+        </div>
+    }
+    @ChildContent
+</section>
+
+@code {
+    [Parameter] public string? Titel { get; set; }
+    [Parameter] public RenderFragment? Aktionen { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Orangener Rahmen innen, für die wichtigste Karte der Seite.</summary>
+    [Parameter] public bool Hervorgehoben { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Style { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
+}

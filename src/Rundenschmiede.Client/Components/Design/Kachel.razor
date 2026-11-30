@@ -1,0 +1,11 @@
+@* Kennzahl-Kachel nach Design (.rs-row): Beschriftung oben, Wert darunter (z. B. <Zeit Groesse="30" />). *@
+<div class="rs-row rs-kachel @Class">
+    <div class="rs-label">@Beschriftung</div>
+    <div class="rs-kachel-wert">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Beschriftung { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

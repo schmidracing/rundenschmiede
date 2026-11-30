@@ -1,0 +1,74 @@
+/* Rundenschmiede – Design-Grundlage (Farben, Schriften, Bausteine).
+   Quelle: docs/design/rundenschmiede.css. Schriften liegen lokal in wwwroot/fonts (SIL OFL 1.1),
+   kein Google Fonts: Datenschutz und offline an der Strecke. */
+
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/inter-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('../fonts/inter-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('../fonts/inter-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 800; font-display: swap; src: url('../fonts/barlow-condensed-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 800; font-display: swap; src: url('../fonts/barlow-condensed-latin-800-italic.woff2') format('woff2'); }
+
+:root {
+  /* Farben */
+  --rs-bg: #0E0F11;          /* Schmiedeschwarz: Seitenhintergrund */
+  --rs-nav: #16181C;         /* Menü links */
+  --rs-surface: #1C1F24;     /* Karten */
+  --rs-surface-2: #24282E;   /* Zeilen/Einträge in Karten */
+  --rs-steel: #2A2E35;       /* Eingabefelder, Chips, aktive Menüpunkte */
+  --rs-border: #3A3F47;      /* Rahmen von Zweit-Knöpfen */
+  --rs-text: #F5F6F7;
+  --rs-text-2: #C9CDD3;      /* Fließtext auf Karten */
+  --rs-muted: #9BA1AB;       /* Beschriftungen */
+  --rs-accent: #FF5A1F;      /* Funkenorange */
+  --rs-accent-text: #FF8A5C; /* Orange für Links/Text auf dunkel */
+  --rs-warn: #FFB020;        /* ausstehend, offline */
+  --rs-best: #B57BFF;        /* Bestzeit-Lila: schnellste Runde im Feld */
+  --rs-pb: #3DDC84;          /* PB-Grün: persönliche Bestzeit, schneller */
+
+  /* Schriften */
+  --rs-font: Inter, system-ui, sans-serif;
+  --rs-font-display: 'Barlow Condensed', sans-serif;
+
+  /* Formen */
+  --rs-radius-card: 14px;
+  --rs-radius: 10px;
+  --rs-gap: 16px;
+}
+
+html, body { margin: 0; background: var(--rs-bg); color: var(--rs-text); font-family: var(--rs-font); }
+a { color: var(--rs-accent-text); text-decoration: none; }
+a:hover { color: var(--rs-warn); }
+
+/* Layout: Menü links, Inhalt rechts; am Handy untereinander */
+.rs-layout { min-height: 100vh; display: flex; flex-wrap: wrap; }
+.rs-sidebar { flex: 1 1 220px; max-width: 100%; background: var(--rs-nav); display: flex; flex-direction: column; }
+.rs-sidebar-footer { margin-top: auto; }
+.rs-main { flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 24px; }
+
+/* Überschriften und Zahlen */
+.rs-h1 { margin: 0; font-family: var(--rs-font-display); font-style: italic; font-weight: 800; font-size: 44px; line-height: 1; text-transform: uppercase; }
+.rs-h2 { margin: 0; font-family: var(--rs-font-display); font-weight: 800; font-size: 24px; text-transform: uppercase; }
+.rs-label { font-size: 13px; color: var(--rs-muted); }
+.rs-time { font-family: var(--rs-font-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.rs-time--best { color: var(--rs-best); }
+.rs-time--pb, .rs-faster { color: var(--rs-pb); }
+.rs-slower { color: var(--rs-warn); }
+
+/* Bausteine */
+.rs-card { background: var(--rs-surface); border-radius: var(--rs-radius-card); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.rs-card--highlight { box-shadow: inset 0 0 0 2px var(--rs-accent); }
+.rs-row { padding: 14px; border-radius: var(--rs-radius); background: var(--rs-surface-2); }
+.rs-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--rs-radius); background: var(--rs-accent); color: var(--rs-bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.rs-btn--secondary { background: transparent; color: var(--rs-text); border: 1px solid var(--rs-border); font-weight: 400; }
+.rs-input { min-height: 44px; box-sizing: border-box; width: 100%; border: 0; border-radius: var(--rs-radius); background: var(--rs-steel); color: var(--rs-text); padding: 0 14px; font: inherit; font-size: 15px; }
+.rs-chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--rs-steel); color: var(--rs-text-2); }
+.rs-nav-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--rs-text-2); }
+.rs-nav-link.active { background: var(--rs-steel); color: var(--rs-text); font-weight: 600; box-shadow: inset 3px 0 0 var(--rs-accent); }
+
+/* Tabellen */
+.rs-table-wrap { overflow-x: auto; }
+.rs-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rs-table th { color: var(--rs-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.rs-table th, .rs-table td { padding: 12px 14px; text-align: left; white-space: nowrap; }
+.rs-table tbody tr { border-top: 1px solid var(--rs-steel); }

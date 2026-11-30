@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rundenschmiede – Menü</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Hauptmenü" style="box-sizing: border-box; width: 100%; padding: 28px 20px; background: #16181C; color: #F5F6F7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+  <a href="Uebersicht.dc.html" style="display: flex; align-items: center; gap: 10px; color: #F5F6F7; text-decoration: none">
+    <svg width="48" height="32" viewBox="0 0 132 88" aria-hidden="true"><path d="M4 30h14M0 42h18M8 54h12" stroke="#9BA1AB" stroke-width="5" stroke-linecap="round"/><path d="M26 22H116V32C108 38 98 41 90 42L82 56H92V68H44V56H54L46 42C36 41 28 37 24 32Z" fill="#FF5A1F"/><g fill="#16181C"><rect x="40" y="22" width="8" height="7"/><rect x="56" y="22" width="8" height="7"/><rect x="72" y="22" width="8" height="7"/><rect x="88" y="22" width="8" height="7"/><rect x="48" y="29" width="8" height="7"/><rect x="64" y="29" width="8" height="7"/><rect x="80" y="29" width="8" height="7"/></g></svg>
+    <span style="font-family: 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; font-size: 22px; text-transform: uppercase">Runden<span style="color: #FF5A1F">schmiede</span></span>
+  </a>
+  <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #9BA1AB">Organisation
+    <select style="background: #2A2E35; color: #F5F6F7; border: 0; border-radius: 8px; padding: 10px; font: inherit; font-size: 14px; min-height: 44px"><option>[Deine Organisation]</option><option>Mein Logbuch (privat)</option></select>
+  </label>
+  <div style="display: flex; flex-direction: column; gap: 2px; font-size: 15px">
+    <sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+      <sc-if value="{{it.on}}" hint-placeholder-val="{{ false }}">
+        <a href="{{it.href}}" aria-current="page" style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #2A2E35; color: #F5F6F7; font-weight: 600; text-decoration: none; box-shadow: inset 3px 0 0 #FF5A1F">{{it.label}}<span style="font-size: 12px; color: #FF8A5C">{{it.badge}}</span></a>
+      </sc-if>
+      <sc-if value="{{it.off}}" hint-placeholder-val="{{ true }}">
+        <a href="{{it.href}}" style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #C9CDD3; text-decoration: none">{{it.label}}<span style="font-size: 12px; color: #FF8A5C">{{it.badge}}</span></a>
+      </sc-if>
+    </sc-for>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["Übersicht","Veranstaltungen","Teams &amp; Fahrer","Fahrzeuge &amp; Setups","Strecken","Mein Logbuch","Profil","Freigaben","Plattform-Admin"],"default":"Veranstaltungen"},"$preview":{"width":260,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'Veranstaltungen';
+    const list = [
+      ['Übersicht', 'Uebersicht.dc.html', ''],
+      ['Veranstaltungen', 'Veranstaltungen.dc.html', ''],
+      ['Teams & Fahrer', 'Teams.dc.html', ''],
+      ['Fahrzeuge & Setups', 'Fahrzeuge.dc.html', ''],
+      ['Strecken', 'Strecken.dc.html', ''],
+      ['Mein Logbuch', 'Logbuch.dc.html', ''],
+      ['Profil', 'Profil.dc.html', ''],
+      ['Freigaben', 'Freigaben.dc.html', '2'],
+      ['Plattform-Admin', 'Admin.dc.html', '']
+    ];
+    return { items: list.map(([label, href, badge]) => ({ label, href, badge, on: label === active, off: label !== active })) };
+  }
+}
+</script>
+</body>
+</html>

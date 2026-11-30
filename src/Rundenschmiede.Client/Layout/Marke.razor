@@ -1,0 +1,10 @@
+@* Logo (Amboss) + Schriftzug „Runden|schmiede“, verlinkt auf die Übersicht. *@
+<a href="" class="rs-marke" aria-label="Rundenschmiede, zur Übersicht">
+    <img src="img/rundenschmiede-bildmarke.svg" alt="" width="@(Gross ? 84 : 48)" height="@(Gross ? 56 : 32)" />
+    <span class="rs-marke-text @(Gross ? "rs-marke-text--gross" : "")">Runden<span class="rs-marke-akzent">schmiede</span></span>
+</a>
+
+@code {
+    /// <summary>Große Variante für die Anmeldeseite.</summary>
+    [Parameter] public bool Gross { get; set; }
+}

@@ -45,6 +45,8 @@ Paketversionen: Microsoft.* auf **10.0.15** (11.x braucht .NET 11, das ist nicht
 | Client-Dienste | `Client/Services/` | `AuthApi`, `AdminApi`, `OrganisationApi`, `StammdatenApi`, `RenndatenApi`, `RennAnzeige`, `AuswertungApi`, `AuswertungAnzeige`, `ApiErgebnis<T>`/`ApiAufruf`, `Zwischenablage`, `Anzeige` (Datum/Rollen-Texte) |
 | `OrgAuswahl`, `AktuellerBenutzer`, `AuthZustand` | `Client/Services/` | Gewählte Organisation (Event `Geaendert`), Rollen, Login-Status. `<NurOrgAdmin>`-Komponente |
 | Client-Komponenten | `Client/Components/` | `RundenVorschau` (gemeinsame Import-Vorschau, Parameter `Anfrage`/`WeitereQuellen` für CSV/Speedhive/OCR), `StintEinteilung`, `SetupWerteEditor`, `StintSetupEditor`, `SetupWerte` (gemeinsame Setup-Hilfen), `KennzahlenAnzeige`, `RennDialoge.OptionenAsync` (Vollbild am Handy). `Diagramme/` (MudChart gekapselt: `RundenverlaufDiagramm`, `FortschrittDiagramm`), `Auswertung/` (`VeranstaltungsWahl`, `RanglisteTabelle`, …) |
+| Design-Bausteine | `Client/Components/Design/`, `wwwroot/css/rundenschmiede.css` | `<Seitenkopf Titel Oberzeile Unterzeile Aktionen>`, `<Karte Titel Aktionen Hervorgehoben>`, `<Kachel Beschriftung>`, `<Zeit Ms Art Groesse>` (52,184 mit Farblogik `ZeitArt`), `<ZeitAbstand Ms Praefix Farbig>` (−0,212). CSS-Klassen `rs-…` (`rs-card`, `rs-row`, `rs-btn`, `rs-btn--secondary`, `rs-input`, `rs-chip`, `rs-table`, `rs-label`, `rs-time`, `rs-kacheln`). `Zeitformat.Anzeige`/`AbstandAnzeige` für Zeiten mit Komma |
+| Bildschirmfotos | `scripts/bildschirmfoto.mjs` | `node scripts/bildschirmfoto.mjs --url http://localhost:51xx --ziel <ordner> [--breite 390 --hoehe 844] [--ganz] --email admin@rundenschmiede.local --passwort Admin1234! "~=start" veranstaltungen`. Startseite als `~` (Git Bash schreibt `/` um). Bilder danach mit Read ansehen |
 | Betrieb | `Api/Betrieb/`, `deploy/`, `scripts/` | Datenbank-Vorbereitung (WAL, Anbieter-Schalter), Health-Check `/api/health`, Rate-Limit für Login/Einladung/Reset. Anleitung: [docs/VEROEFFENTLICHEN.md](docs/VEROEFFENTLICHEN.md) |
 
 DateTime wird zentral als UTC gespeichert und gelesen (Konverter im `AppDbContext`).
@@ -80,6 +82,15 @@ DateTime wird zentral als UTC gespeichert und gelesen (Konverter im `AppDbContex
 - API-Zugriff nur über typisierte Dienste in `Services/` (z. B. `AuthApi`, `TeamApi`), nicht direkt `HttpClient` in Seiten
 - MudBlazor-Komponenten verwenden. Muss am Handy bedienbar sein (Rundenzeiten an der Strecke)
 - Rechenlogik (Kennzahlen, Stint-Vorschlag, Parser) kommt aus Shared, nicht doppelt implementieren
+
+**Design** ([docs/design/DESIGN.md](docs/design/DESIGN.md), Entwürfe in `docs/design/bildschirme/`)
+- Nur dunkles Design. Farben nur über `--rs-*`-Variablen bzw. `RundenschmiedeTheme`, keine eigenen Farbwerte
+- Überschriften und alle Rundenzeiten in Barlow Condensed (`<Zeit>`, `rs-time`), Text in Inter. Schriften liegen lokal in `wwwroot/fonts`, **kein Google Fonts**
+- Zeiten mit Komma (`52,184`), Abstände mit Vorzeichen (`−0,212`). Lila = schnellste Runde im Feld, Grün = persönliche Bestzeit/schneller, Gelb = langsamer/ausstehend
+- Seitenaufbau: `<Seitenkopf>`, darunter `<Karte>`s. Klickbare Elemente mindestens 44 px hoch. Keine Emojis, Icons als einfache Linien-SVGs
+- `Color.Secondary` bei Texten wird grau (Hinweis), bei Knöpfen orange. Für Hinweise lieber `rs-label`
+- Eigene Styles einer Komponente in `<Komponente>.razor.css` (Scoped CSS). Gemeinsame Styles (`app.css`, `rundenschmiede.css`) ändert nur der Orchestrator
+- `.dc.html`-Entwürfe sind nur Vorlage für Aufbau, Abstände und Texte. Die Tags `<x-dc>`, `<sc-if>` usw. nie übernehmen
 
 **Tests**
 - Jede Rechte-Regel und jede Rechenfunktion bekommt Tests

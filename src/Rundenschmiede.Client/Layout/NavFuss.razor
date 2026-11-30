@@ -1,0 +1,71 @@
+@* Unterer Teil des Menüs (Design: NavFuss.dc.html): Profil, Passwort ändern, Abmelden, Version. *@
+@implements IDisposable
+@inject AuthApi AuthApi
+@inject AuthZustand AuthZustand
+@inject AktuellerBenutzer Benutzer
+@inject OrgAuswahl OrgAuswahl
+@inject NavigationManager Navigation
+
+<div class="rs-navfuss">
+    @if (Benutzer.Daten is { } ich)
+    {
+        <div class="rs-navfuss-zeile">
+            <span class="rs-avatar" aria-hidden="true">@Initiale(ich.Benutzername)</span>
+            <div class="rs-navfuss-name">
+                <span class="rs-navfuss-benutzer">@("@" + ich.Benutzername)</span>
+                <span class="rs-label">@RollenText()</span>
+            </div>
+            <a href="konto/passwort" class="rs-icon-knopf" aria-label="Passwort ändern" title="Passwort ändern">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+            </a>
+            <button type="button" class="rs-icon-knopf" aria-label="Abmelden" title="Abmelden" @onclick="AbmeldenAsync">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />
+                </svg>
+            </button>
+        </div>
+    }
+    <div class="rs-label">Rundenschmiede · Version @Version</div>
+</div>
+
+@code {
+    private static readonly string Version =
+        typeof(NavFuss).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
+
+    protected override void OnInitialized()
+    {
+        Benutzer.Geaendert += BeiAenderung;
+        OrgAuswahl.Geaendert += BeiAenderung;
+    }
+
+    private static string Initiale(string name) => string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
+
+    /// <summary>Höchste Rolle in der gewählten Organisation, sonst Plattform-Admin.</summary>
+    private string RollenText()
+    {
+        if (OrgAuswahl.AktuelleId is { } org)
+        {
+            if (OrgAuswahl.IstOrgAdmin) return "Org-Admin";
+            var rollen = Benutzer.RollenIn(org).Select(r => r.Rolle).ToList();
+            if (rollen.Count > 0) return Anzeige.Rolle(rollen.Min());
+        }
+        return Benutzer.IstPlattformAdmin ? "Plattform-Admin" : "";
+    }
+
+    private async Task AbmeldenAsync()
+    {
+        await AuthApi.LogoutAsync();
+        AuthZustand.Abgemeldet();
+        Navigation.NavigateTo("login");
+    }
+
+    private void BeiAenderung() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Benutzer.Geaendert -= BeiAenderung;
+        OrgAuswahl.Geaendert -= BeiAenderung;
+    }
+}

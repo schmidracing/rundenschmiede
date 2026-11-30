@@ -40,7 +40,7 @@
                 <MudStack Spacing="3">
                     <MudTextField @bind-Value="_bestehend.Passwort" For="() => _bestehend.Passwort" Label="Passwort"
                                   InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="current-password" Immediate="true" />
-                    <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Einladung annehmen" />
+                    <FehlerUndKnopf Fehler="@_fehler" Laeuft="_laeuft" Text="Einladung annehmen" />
                 </MudStack>
             </EditForm>
         }
@@ -56,7 +56,7 @@
                                   InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="new-password" Immediate="true" />
                     <MudTextField @bind-Value="_neu.Wiederholung" For="() => _neu.Wiederholung" Label="Passwort wiederholen"
                                   InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="new-password" Immediate="true" />
-                    <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Konto anlegen" />
+                    <FehlerUndKnopf Fehler="@_fehler" Laeuft="_laeuft" Text="Konto anlegen" />
                 </MudStack>
             </EditForm>
         }

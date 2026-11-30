@@ -1,0 +1,7 @@
+/* Logo + Schriftzug (Design: Nav.dc.html, Login.dc.html) */
+.rs-marke { display: flex; align-items: center; gap: 10px; color: var(--rs-text); min-height: 44px; }
+.rs-marke:hover { color: var(--rs-text); }
+.rs-marke:focus-visible { outline: 2px solid var(--rs-accent-text); outline-offset: 2px; }
+.rs-marke-text { font-family: var(--rs-font-display); font-style: italic; font-weight: 800; font-size: 22px; text-transform: uppercase; }
+.rs-marke-text--gross { font-size: 40px; line-height: 1; }
+.rs-marke-akzent { color: var(--rs-accent); }
