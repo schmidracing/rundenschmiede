@@ -26,14 +26,15 @@ Legende: `[x]` erledigt · `[ ]` offen · *(Agent X)* = zuständiger Subagent
 
 ## Phase 3: Renndaten-Oberfläche und Auswertungs-Backend (parallel)
 
-- [ ] **3A Client Stammdaten** *(Agent Client-Stammdaten)*: Fahrzeuge, Strecken, Setup-Felder, Setup-Vorlagen *(MS2)*
-- [ ] **3B Client Renndaten** *(Agent Client-Renndaten)*: Veranstaltungen, Sessions, Zeiten einfügen + Vorschau, Stint-Einteilung, Setup pro Stint *(MS2)*
-- [ ] **3C Backend Auswertung** *(Agent Backend-Auswertung)*: Rangliste, Rundenverlauf, Stint-/Setup-Vergleich, Fahreransicht (meine Veranstaltungen, Vergleichsauswahl), persönliche Streckenübersicht *(MS3)*
+- [x] **3A Client Stammdaten** *(Agent Client-Stammdaten)*: Fahrzeuge, Strecken, Setup-Felder, Setup-Vorlagen *(MS2)*
+- [x] **3B Client Renndaten** *(Agent Client-Renndaten)*: Veranstaltungen, Sessions, Zeiten einfügen + Vorschau, Stint-Einteilung, Setup pro Stint *(MS2)*
+- [x] **3C Backend Auswertung** *(Agent Backend-Auswertung)*: Rangliste, Rundenverlauf, Stint-/Setup-Vergleich, Fahreransicht (meine Veranstaltungen, Vergleichsauswahl), persönliche Streckenübersicht *(MS3)*
 
 ## Phase 4: Auswertungs-Oberfläche und Veröffentlichung
 
 - [ ] **4A Client Auswertung** *(Agent Client-Auswertung)*: Rangliste, Diagramm Rundenverlauf, Stint-Vergleich mit Setup-Unterschieden, Saison-Fortschritt, meine Strecken *(MS3)*
-- [ ] **4B Veröffentlichung** *(Orchestrator)*: Anleitung zum Veröffentlichen auf Papas Server (Linux/Windows), Produktions-Einstellungen *(MS3)*
+- [ ] **4B Veröffentlichung** *(Agent Veröffentlichung)*: Anleitung zum Veröffentlichen auf Papas Server (Linux/Windows), Produktions-Einstellungen *(MS3)*
+- [ ] **4C Setup-Editor zusammenführen** *(Agent Client-Aufräumen)*: StintSetupEditor (3B) nutzt SetupWerteEditor (3A), doppelte Logik entfernen
 
 **Prüfpunkt mit Florian:** Ab hier ist die App fürs Team nutzbar. Vor den nächsten Phasen gemeinsam testen.
 
