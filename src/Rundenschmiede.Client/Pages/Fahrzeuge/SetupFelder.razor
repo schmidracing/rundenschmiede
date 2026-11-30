@@ -1,0 +1,243 @@
+@page "/fahrzeuge/setup-felder"
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject StammdatenApi Api
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
+
+<PageTitle>Setup-Felder · Rundenschmiede</PageTitle>
+
+<MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="fahrzeuge" Class="mb-2">Fahrzeuge</MudButton>
+
+<NurOrgAdmin>
+    <MudText Typo="Typo.h4" Class="mb-2">Setup-Felder</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+        Diese Felder gibt es im Setup jedes Stints und in den Setup-Vorlagen, getrennt für eigene Karts und Autos.
+        Die Reihenfolge hier gilt auch beim Eintragen.
+    </MudText>
+
+    <MudTabs Elevation="0" Rounded="true" TabPanelsClass="pt-4" ActivePanelIndex="_tab" ActivePanelIndexChanged="TabWechselnAsync">
+        @foreach (var typ in Typen)
+        {
+            <MudTabPanel Text="@FahrzeugAnzeige.Typ(typ)" Icon="@FahrzeugAnzeige.Icon(typ)">
+                @if (_laden)
+                {
+                    <Laden />
+                }
+                else if (_fehler is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+                    <MudButton Variant="Variant.Outlined" OnClick="LadenAsync">Erneut versuchen</MudButton>
+                }
+                else
+                {
+                    <div class="d-flex justify-end mb-3">
+                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add"
+                                   Disabled="_laeuft" OnClick="() => FeldBearbeitenAsync(null, null)">Neues Feld</MudButton>
+                    </div>
+
+                    @if (_felder.Count == 0)
+                    {
+                        <MudAlert Severity="Severity.Info">Noch keine Setup-Felder für diesen Typ.</MudAlert>
+                    }
+
+                    @for (var gi = 0; gi < Gruppen.Count; gi++)
+                    {
+                        var gruppe = Gruppen[gi];
+                        var gruppenIndex = gi;
+                        <MudPaper Outlined="true" Class="pa-3 mb-3">
+                            <div class="d-flex align-center gap-1 mb-1">
+                                <MudText Typo="Typo.h6" Class="flex-grow-1 text-break">@gruppe.Name</MudText>
+                                <MudTooltip Text="Gruppe nach oben">
+                                    <MudIconButton Icon="@Icons.Material.Filled.KeyboardDoubleArrowUp" Size="Size.Small"
+                                                   Disabled="@(_laeuft || gruppenIndex == 0)" OnClick="() => GruppeVerschiebenAsync(gruppenIndex, -1)"
+                                                   aria-label="@($"Gruppe {gruppe.Name} nach oben")" />
+                                </MudTooltip>
+                                <MudTooltip Text="Gruppe nach unten">
+                                    <MudIconButton Icon="@Icons.Material.Filled.KeyboardDoubleArrowDown" Size="Size.Small"
+                                                   Disabled="@(_laeuft || gruppenIndex == Gruppen.Count - 1)" OnClick="() => GruppeVerschiebenAsync(gruppenIndex, 1)"
+                                                   aria-label="@($"Gruppe {gruppe.Name} nach unten")" />
+                                </MudTooltip>
+                            </div>
+
+                            @for (var fi = 0; fi < gruppe.Felder.Count; fi++)
+                            {
+                                var feld = gruppe.Felder[fi];
+                                var feldIndex = fi;
+                                <div class="d-flex align-center flex-wrap gap-1 py-1 team-mitglied">
+                                    <div class="flex-grow-1" style="min-width:0">
+                                        <MudText Typo="Typo.body1" Inline="true" Class="text-break">@feld.Name</MudText>
+                                        @if (!string.IsNullOrEmpty(feld.Einheit))
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ml-1">@feld.Einheit</MudChip>
+                                        }
+                                    </div>
+                                    <div class="d-flex">
+                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small"
+                                                       Disabled="@(_laeuft || feldIndex == 0)" OnClick="() => FeldVerschiebenAsync(gruppenIndex, feldIndex, -1)"
+                                                       aria-label="@($"{feld.Name} nach oben")" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small"
+                                                       Disabled="@(_laeuft || feldIndex == gruppe.Felder.Count - 1)" OnClick="() => FeldVerschiebenAsync(gruppenIndex, feldIndex, 1)"
+                                                       aria-label="@($"{feld.Name} nach unten")" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Disabled="_laeuft"
+                                                       OnClick="() => FeldBearbeitenAsync(feld, null)" aria-label="@($"{feld.Name} ändern")" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="_laeuft"
+                                                       OnClick="() => FeldLoeschenAsync(feld)" aria-label="@($"{feld.Name} löschen")" />
+                                    </div>
+                                </div>
+                            }
+                            <MudButton Variant="Variant.Text" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" Class="mt-1"
+                                       Disabled="_laeuft" OnClick="() => FeldBearbeitenAsync(null, gruppe.Gruppe)">Feld in „@gruppe.Name“</MudButton>
+                        </MudPaper>
+                    }
+                }
+            </MudTabPanel>
+        }
+    </MudTabs>
+</NurOrgAdmin>
+
+@code {
+    private static readonly FahrzeugTyp[] Typen = [FahrzeugTyp.EigenesKart, FahrzeugTyp.Auto];
+    private const string OhneGruppe = "Sonstiges";
+
+    /// <param name="Gruppe">Gruppe wie gespeichert (null = ohne Gruppe).</param>
+    private sealed record FeldGruppe(string? Gruppe, string Name, List<SetupFeldDto> Felder);
+
+    private List<SetupFeldDto> _felder = [];
+    private bool _laden = true;
+    private bool _laeuft;
+    private string? _fehler;
+    private int _tab;
+    private int _ladeNr;
+
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+    private FahrzeugTyp Typ => Typen[_tab];
+
+    /// <summary>Gruppen in der Reihenfolge ihres ersten Felds (so zeigt sie auch der Setup-Editor).</summary>
+    private List<FeldGruppe> Gruppen =>
+        _felder.OrderBy(f => f.Reihenfolge)
+            .GroupBy(f => string.IsNullOrWhiteSpace(f.Gruppe) ? OhneGruppe : f.Gruppe.Trim())
+            .Select(g => new FeldGruppe(g.First().Gruppe, g.Key, g.ToList()))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        await LadenAsync();
+    }
+
+    private async void BeiOrgWechsel()
+    {
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                await LadenAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception)
+        {
+            // Seite wurde inzwischen verlassen
+        }
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    private async Task TabWechselnAsync(int tab)
+    {
+        _tab = tab;
+        await LadenAsync();
+    }
+
+    private async Task LadenAsync()
+    {
+        var nr = ++_ladeNr;
+        if (OrgAuswahl.AktuelleId is not { } orgId || !OrgAuswahl.IstOrgAdmin)
+        {
+            _laden = false;
+            return;
+        }
+
+        _laden = true;
+        _fehler = null;
+        var ergebnis = await Api.SetupFelderAsync(orgId, Typ);
+        if (nr != _ladeNr)
+            return;
+        _fehler = ergebnis.Fehler;
+        _felder = ergebnis.Wert ?? [];
+        _laden = false;
+    }
+
+    private async Task FeldBearbeitenAsync(SetupFeldDto? feld, string? startGruppe)
+    {
+        var parameter = new DialogParameters<SetupFeldDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.Typ, Typ },
+            { x => x.Feld, feld },
+            { x => x.StartGruppe, startGruppe },
+            { x => x.Gruppen, Gruppen.Where(g => g.Gruppe is not null).Select(g => g.Name).ToList() },
+        };
+        var titel = feld is null ? $"Neues Setup-Feld ({FahrzeugAnzeige.Typ(Typ)})" : "Setup-Feld ändern";
+        var dialog = await Dialoge.ShowAsync<SetupFeldDialog>(titel, parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<SetupFeldDto>(dialog) is not { } gespeichert)
+            return;
+
+        _felder = _felder.Where(f => f.Id != gespeichert.Id).Append(gespeichert).OrderBy(f => f.Reihenfolge).ToList();
+        Snackbar.Add(feld is null ? $"Feld „{gespeichert.Name}“ angelegt." : $"Feld „{gespeichert.Name}“ gespeichert.", Severity.Success);
+    }
+
+    private async Task FeldLoeschenAsync(SetupFeldDto feld)
+    {
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Setup-Feld löschen?",
+                $"„{feld.Name}“ verschwindet aus allen Setups und Vorlagen. Bereits eingetragene Werte bleiben gespeichert, " +
+                "werden aber nicht mehr angezeigt.", "Löschen"))
+            return;
+
+        _laeuft = true;
+        var ergebnis = await Api.SetupFeldLoeschenAsync(OrgId, feld.Id);
+        _laeuft = false;
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+        _felder = _felder.Where(f => f.Id != feld.Id).ToList();
+        Snackbar.Add($"Feld „{feld.Name}“ gelöscht.", Severity.Success);
+    }
+
+    // ---------- Reihenfolge ----------
+
+    private Task FeldVerschiebenAsync(int gruppenIndex, int feldIndex, int richtung)
+    {
+        var gruppen = Gruppen;
+        var felder = gruppen[gruppenIndex].Felder;
+        (felder[feldIndex], felder[feldIndex + richtung]) = (felder[feldIndex + richtung], felder[feldIndex]);
+        return ReihenfolgeSpeichernAsync(gruppen);
+    }
+
+    private Task GruppeVerschiebenAsync(int gruppenIndex, int richtung)
+    {
+        var gruppen = Gruppen;
+        (gruppen[gruppenIndex], gruppen[gruppenIndex + richtung]) = (gruppen[gruppenIndex + richtung], gruppen[gruppenIndex]);
+        return ReihenfolgeSpeichernAsync(gruppen);
+    }
+
+    /// <summary>Speichert die Reihenfolge aller Felder des Typs: Gruppe für Gruppe, darin Feld für Feld.</summary>
+    private async Task ReihenfolgeSpeichernAsync(List<FeldGruppe> gruppen)
+    {
+        var ids = gruppen.SelectMany(g => g.Felder).Select(f => f.Id).ToList();
+        _laeuft = true;
+        var ergebnis = await Api.SetupFelderSortierenAsync(OrgId, new SetupFeldReihenfolgeAnfrage(Typ, ids));
+        _laeuft = false;
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            await LadenAsync(); // z. B. jemand anderes hat inzwischen Felder geändert
+            return;
+        }
+        _felder = ergebnis.Wert!;
+    }
+}

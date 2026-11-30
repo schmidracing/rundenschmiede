@@ -1,0 +1,153 @@
+@* Fahrzeug anlegen oder ändern. Felder je Typ, der Typ ist beim Ändern fest. *@
+@inject StammdatenApi Api
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudSelect T="FahrzeugTyp" @bind-Value="_typ" Label="Typ" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter"
+                       Disabled="@(Fahrzeug is not null || ErlaubteTypen.Count <= 1)"
+                       HelperText="@(Fahrzeug is not null ? "Der Typ kann nachträglich nicht geändert werden." : null)">
+                @foreach (var typ in TypAuswahl)
+                {
+                    <MudSelectItem T="FahrzeugTyp" Value="typ">@FahrzeugAnzeige.Typ(typ)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (_typ == FahrzeugTyp.Leihkart)
+            {
+                @if (_streckenFehler is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true">@_streckenFehler</MudAlert>
+                }
+                <MudSelect T="Guid" @bind-Value="_streckeId" Label="Bahn" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter"
+                           Disabled="_streckenLaden" HelperText="Offizielle Strecke, auf der das Leihkart fährt.">
+                    <MudSelectItem T="Guid" Value="Guid.Empty">Bitte wählen</MudSelectItem>
+                    @foreach (var strecke in _strecken)
+                    {
+                        <MudSelectItem T="Guid" Value="strecke.Id">@FahrzeugAnzeige.Strecke(strecke)</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_kartnummer" Label="Kartnummer" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                              AutoFocus="@(Fahrzeug is null)" />
+                <MudTextField @bind-Value="_name" Label="Name (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                              HelperText="Leer lassen: wird automatisch „Kart 12 (Bahn)“." />
+            }
+            else
+            {
+                <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                              AutoFocus="true" />
+                <MudTextField @bind-Value="_klasse" Label="Klasse (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                              HelperText="@(_typ == FahrzeugTyp.EigenesKart ? "z. B. Rotax Max Junior" : "z. B. GT4")" />
+                @if (_typ == FahrzeugTyp.EigenesKart)
+                {
+                    <MudTextField @bind-Value="_chassis" Label="Chassis (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="100" />
+                }
+                else
+                {
+                    <MudTextField @bind-Value="_modell" Label="Modell (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="100" />
+                }
+            }
+
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Fahrzeug is null ? "Anlegen" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid OrganisationId { get; set; }
+
+    /// <summary>Bestehendes Fahrzeug zum Ändern, null für ein neues.</summary>
+    [Parameter] public FahrzeugDto? Fahrzeug { get; set; }
+
+    /// <summary>Typen, die angelegt werden dürfen (z. B. Teamleiter nur Leihkart).</summary>
+    [Parameter] public IReadOnlyList<FahrzeugTyp> ErlaubteTypen { get; set; } = Enum.GetValues<FahrzeugTyp>();
+
+    /// <summary>Vorgewählter Typ beim Anlegen.</summary>
+    [Parameter] public FahrzeugTyp? StartTyp { get; set; }
+
+    private FahrzeugTyp _typ;
+    private Guid _streckeId;
+    private string? _kartnummer, _name, _klasse, _chassis, _modell;
+    private List<StreckeDto> _strecken = [];
+    private bool _streckenLaden = true;
+    private string? _streckenFehler;
+    private string? _fehler;
+    private bool _laeuft;
+
+    private IEnumerable<FahrzeugTyp> TypAuswahl => Fahrzeug is not null ? [Fahrzeug.Typ] : ErlaubteTypen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Fahrzeug is { } f)
+        {
+            _typ = f.Typ;
+            _streckeId = f.StreckeId ?? Guid.Empty;
+            _kartnummer = f.Kartnummer;
+            // Automatischer Leihkart-Name („Kart 12 (Bahn)“) soll beim Ändern nicht als eigener Name gespeichert werden
+            _name = f.Typ == FahrzeugTyp.Leihkart && f.Name == AutomatischerName(f) ? null : f.Name;
+            _klasse = f.Klasse;
+            _chassis = f.Chassis;
+            _modell = f.Modell;
+        }
+        else
+        {
+            _typ = StartTyp is { } s && ErlaubteTypen.Contains(s) ? s : ErlaubteTypen.FirstOrDefault();
+        }
+
+        var ergebnis = await Api.StreckenAsync();
+        _streckenLaden = false;
+        if (!ergebnis.Erfolgreich)
+        {
+            _streckenFehler = ergebnis.Fehler;
+            return;
+        }
+        // Leihkarts nur auf offiziellen Strecken; die bisherige Bahn bleibt in der Liste
+        _strecken = ergebnis.Wert!.Where(s => s.Offiziell || s.Id == _streckeId).ToList();
+    }
+
+    private static string AutomatischerName(FahrzeugDto f) => $"Kart {f.Kartnummer} ({f.StreckeName})";
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = _typ == FahrzeugTyp.Leihkart
+            ? (_streckeId == Guid.Empty ? "Bitte die Bahn wählen." : Eingabe.Pflicht(_kartnummer, "Bitte die Kartnummer angeben."))
+            : Eingabe.Pflicht(_name, "Bitte einen Namen angeben.");
+        if (_fehler is not null)
+            return;
+
+        var anfrage = _typ switch
+        {
+            FahrzeugTyp.Leihkart => new FahrzeugSpeichernAnfrage(_typ, Text(_name), StreckeId: _streckeId, Kartnummer: Text(_kartnummer)),
+            FahrzeugTyp.EigenesKart => new FahrzeugSpeichernAnfrage(_typ, Text(_name), Klasse: Text(_klasse), Chassis: Text(_chassis)),
+            _ => new FahrzeugSpeichernAnfrage(_typ, Text(_name), Klasse: Text(_klasse), Modell: Text(_modell)),
+        };
+
+        _laeuft = true;
+        var ergebnis = Fahrzeug is null
+            ? await Api.FahrzeugAnlegenAsync(OrganisationId, anfrage)
+            : await Api.FahrzeugAendernAsync(OrganisationId, Fahrzeug.Id, anfrage);
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+
+    private static string? Text(string? wert) => string.IsNullOrWhiteSpace(wert) ? null : wert.Trim();
+}

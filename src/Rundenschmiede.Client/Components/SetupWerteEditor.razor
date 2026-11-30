@@ -1,0 +1,109 @@
+@*
+    Setup-Werte bearbeiten oder anzeigen: alle Felder gruppiert nach Gruppe, mit Einheit.
+    Werte sind Text (z. B. „1,25“), leere Felder bedeuten „kein Wert“.
+    Wird für Setup-Vorlagen genutzt und taugt auch für das Setup pro Stint:
+    mit Vergleichswerten (z. B. vorheriger Stint oder geladene Vorlage) werden geänderte Felder hervorgehoben.
+
+    Das Wörterbuch Werte wird direkt geändert (leere Werte werden entfernt), danach kommt WertGeaendert.
+*@
+
+@if (Felder.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Für diesen Fahrzeugtyp gibt es keine Setup-Felder.</MudAlert>
+}
+else if (SichtbareGruppen.Count == 0)
+{
+    <MudText Typo="Typo.body2" Color="Color.Secondary">Keine Setup-Werte eingetragen.</MudText>
+}
+
+@foreach (var gruppe in SichtbareGruppen)
+{
+    <MudPaper Outlined="true" Class="pa-3 mb-3">
+        <MudText Typo="Typo.subtitle1" Class="mb-2"><b>@gruppe.Name</b></MudText>
+        <MudGrid Spacing="2">
+            @foreach (var feld in gruppe.Felder)
+            {
+                // Rohwert anzeigen (nicht getrimmt), sonst verschluckt die Eingabe Leerzeichen beim Tippen
+                var wert = Werte.GetValueOrDefault(feld.Id);
+                var geaendert = IstGeaendert(feld.Id);
+                <MudItem xs="12" sm="6" md="4">
+                    <div class="d-flex align-start gap-1"
+                         style="@(geaendert ? "border-left:4px solid var(--mud-palette-warning);padding-left:6px;border-radius:2px" : "")">
+                        <MudTextField T="string" Value="@wert" ValueChanged="v => AendernAsync(feld.Id, v)"
+                                      Label="@feld.Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Immediate="true" ReadOnly="NurLesen" MaxLength="200" Class="flex-grow-1"
+                                      Adornment="@(string.IsNullOrEmpty(feld.Einheit) ? Adornment.None : Adornment.End)"
+                                      AdornmentText="@feld.Einheit"
+                                      HelperText="@(geaendert ? $"{VergleichBezeichnung}: {Wert(Vergleichswerte, feld.Id) ?? "–"}" : null)"
+                                      Placeholder="@(NurLesen ? "–" : null)"
+                                      autocomplete="off" />
+                        @if (geaendert && !NurLesen)
+                        {
+                            <MudTooltip Text="@($"Zurück auf {VergleichBezeichnung}")">
+                                <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small" Class="mt-2"
+                                               OnClick="() => AendernAsync(feld.Id, Wert(Vergleichswerte, feld.Id))"
+                                               aria-label="@($"{feld.Name} zurücksetzen")" />
+                            </MudTooltip>
+                        }
+                    </div>
+                </MudItem>
+            }
+        </MudGrid>
+    </MudPaper>
+}
+
+@code {
+    /// <summary>Setup-Felder des Fahrzeugtyps (Reihenfolge und Gruppe kommen aus dem DTO).</summary>
+    [Parameter, EditorRequired] public List<SetupFeldDto> Felder { get; set; } = [];
+
+    /// <summary>FeldId → Wert. Wird beim Bearbeiten direkt geändert, leere Werte werden entfernt.</summary>
+    [Parameter, EditorRequired] public Dictionary<Guid, string?> Werte { get; set; } = [];
+
+    /// <summary>
+    /// Optional: Werte zum Vergleich (z. B. vorheriger Stint, geladene Vorlage, gespeicherter Stand).
+    /// Felder, deren Wert davon abweicht, werden markiert und zeigen den Vergleichswert an.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string?>? Vergleichswerte { get; set; }
+
+    /// <summary>Beschriftung des Vergleichswerts, z. B. „vorher“ oder „Stint 1“.</summary>
+    [Parameter] public string VergleichBezeichnung { get; set; } = "vorher";
+
+    /// <summary>Nur anzeigen, nicht bearbeiten.</summary>
+    [Parameter] public bool NurLesen { get; set; }
+
+    /// <summary>Nur bei <see cref="NurLesen"/>: Felder ohne Wert (und ohne Änderung) ausblenden.</summary>
+    [Parameter] public bool LeereAusblenden { get; set; }
+
+    /// <summary>Nach jeder Änderung eines Werts (Wert null = Feld geleert). <see cref="Werte"/> ist dann schon aktualisiert.</summary>
+    [Parameter] public EventCallback<SetupWertAenderung> WertGeaendert { get; set; }
+
+    private sealed record Gruppe(string Name, List<SetupFeldDto> Felder);
+
+    private List<Gruppe> SichtbareGruppen =>
+        Felder
+            .Where(f => !(NurLesen && LeereAusblenden) || Wert(Werte, f.Id) is not null || IstGeaendert(f.Id))
+            .OrderBy(f => f.Reihenfolge)
+            .GroupBy(f => string.IsNullOrWhiteSpace(f.Gruppe) ? "Sonstiges" : f.Gruppe.Trim())
+            .Select(g => new Gruppe(g.Key, g.ToList()))
+            .ToList(); // GroupBy behält die Reihenfolge des ersten Felds jeder Gruppe
+
+    /// <summary>Wert normalisiert: getrimmt, leer = null.</summary>
+    public static string? Wert(IReadOnlyDictionary<Guid, string?>? werte, Guid feldId) =>
+        werte is not null && werte.TryGetValue(feldId, out var w) && !string.IsNullOrWhiteSpace(w) ? w.Trim() : null;
+
+    private bool IstGeaendert(Guid feldId) =>
+        Vergleichswerte is not null
+        && !string.Equals(Wert(Werte, feldId), Wert(Vergleichswerte, feldId), StringComparison.Ordinal);
+
+    private async Task AendernAsync(Guid feldId, string? wert)
+    {
+        if (NurLesen)
+            return;
+        var neu = string.IsNullOrWhiteSpace(wert) ? null : wert;
+        if (neu is null)
+            Werte.Remove(feldId);
+        else
+            Werte[feldId] = neu;
+        await WertGeaendert.InvokeAsync(new SetupWertAenderung(feldId, neu));
+    }
+}

@@ -1,0 +1,92 @@
+@* Setup-Feld anlegen oder ändern (Name, Einheit, Gruppe). Der Fahrzeugtyp bleibt fest. *@
+@inject StammdatenApi Api
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                          AutoFocus="true" HelperText="z. B. „Reifendruck vorne kalt“" />
+            <MudTextField @bind-Value="_einheit" Label="Einheit (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="20"
+                          HelperText="z. B. bar, mm, Zähne, Klicks. Leer lassen für Freitext." />
+            <div>
+                <MudTextField @bind-Value="_gruppe" Label="Gruppe (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                              HelperText="Felder einer Gruppe stehen zusammen, z. B. „Reifen“." />
+                @if (Gruppen.Count > 0)
+                {
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                        @foreach (var g in Gruppen)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="@(Gleich(g, _gruppe) ? Variant.Filled : Variant.Outlined)"
+                                     Color="@(Gleich(g, _gruppe) ? Color.Secondary : Color.Default)" OnClick="() => _gruppe = g">@g</MudChip>
+                        }
+                    </div>
+                }
+            </div>
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Feld is null ? "Anlegen" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid OrganisationId { get; set; }
+
+    /// <summary>Fahrzeugtyp für neue Felder (EigenesKart oder Auto).</summary>
+    [Parameter] public FahrzeugTyp Typ { get; set; }
+
+    /// <summary>Bestehendes Feld zum Ändern, null für ein neues.</summary>
+    [Parameter] public SetupFeldDto? Feld { get; set; }
+
+    /// <summary>Vorhandene Gruppen zur schnellen Auswahl.</summary>
+    [Parameter] public IReadOnlyList<string> Gruppen { get; set; } = [];
+
+    /// <summary>Vorbelegte Gruppe beim Anlegen.</summary>
+    [Parameter] public string? StartGruppe { get; set; }
+
+    private string? _name, _einheit, _gruppe;
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override void OnInitialized()
+    {
+        _name = Feld?.Name;
+        _einheit = Feld?.Einheit;
+        _gruppe = Feld is null ? StartGruppe : Feld.Gruppe;
+    }
+
+    private static bool Gleich(string a, string? b) => string.Equals(a, b?.Trim(), StringComparison.CurrentCultureIgnoreCase);
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = Eingabe.Pflicht(_name, "Bitte einen Namen angeben.");
+        if (_fehler is not null)
+            return;
+
+        _laeuft = true;
+        var ergebnis = Feld is null
+            ? await Api.SetupFeldAnlegenAsync(OrganisationId, new SetupFeldAnlegenAnfrage(Typ, _name!.Trim(), Text(_einheit), Text(_gruppe)))
+            : await Api.SetupFeldAendernAsync(OrganisationId, Feld.Id, new SetupFeldAendernAnfrage(_name!.Trim(), Text(_einheit), Text(_gruppe)));
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+
+    private static string? Text(string? wert) => string.IsNullOrWhiteSpace(wert) ? null : wert.Trim();
+}

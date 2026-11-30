@@ -1,4 +1,175 @@
 @page "/strecken"
+@inject StammdatenApi Api
+@inject AktuellerBenutzer Benutzer
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
 
-<Platzhalter Titel="Strecken" Meilenstein="Meilenstein 2"
-             Beschreibung="Offizielle Strecken. Private Strecken und Streckenvorschläge folgen in Meilenstein 4." />
+<PageTitle>Strecken · Rundenschmiede</PageTitle>
+
+<div class="d-flex align-center flex-wrap gap-2 mb-2">
+    <MudText Typo="Typo.h4" Class="flex-grow-1">Strecken</MudText>
+    @if (Benutzer.IstPlattformAdmin)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add"
+                   Disabled="_laden" OnClick="() => BearbeitenAsync(null)">Neue offizielle Strecke</MudButton>
+    }
+</div>
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+    Offizielle Strecken kann jeder auswählen. Eigene private Strecken (nur für dich sichtbar) kannst du bald
+    im Logbuch anlegen und als offiziell vorschlagen.
+</MudAlert>
+
+@if (_laden)
+{
+    <Laden />
+}
+else if (_fehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+    <MudButton Variant="Variant.Outlined" OnClick="LadenAsync">Erneut versuchen</MudButton>
+}
+else
+{
+    <MudTextField @bind-Value="_suche" Placeholder="Suchen nach Name, Ort oder Variante" Variant="Variant.Outlined" Margin="Margin.Dense"
+                  Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                  Class="mb-3" autocomplete="off" />
+
+    @if (_strecken.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">Noch keine Strecken.</MudAlert>
+    }
+    else if (Gefiltert.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Keine Strecke passt zu „@_suche“.</MudText>
+    }
+    else
+    {
+        <MudTable Items="Gefiltert" Breakpoint="Breakpoint.Sm" Hover="true" Outlined="true" Elevation="0" Dense="true">
+            <HeaderContent>
+                <MudTh>Name</MudTh>
+                <MudTh>Variante</MudTh>
+                <MudTh>Ort</MudTh>
+                <MudTh Style="text-align:right">Länge</MudTh>
+                <MudTh>Art</MudTh>
+                @if (Benutzer.IstPlattformAdmin)
+                {
+                    <MudTh Style="text-align:right">Aktionen</MudTh>
+                }
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Name" Class="text-break"><b>@context.Name</b></MudTd>
+                <MudTd DataLabel="Variante">@(context.Variante ?? "–")</MudTd>
+                <MudTd DataLabel="Ort">@(context.Ort ?? "–")</MudTd>
+                <MudTd DataLabel="Länge" Style="text-align:right" Class="zeit">@(FahrzeugAnzeige.Laenge(context.LaengeMeter) ?? "–")</MudTd>
+                <MudTd DataLabel="Art">
+                    @if (context.Offiziell)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Icon="@Icons.Material.Filled.Verified">Offiziell</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">Privat</MudChip>
+                        @if (context.Vorgeschlagen)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">Vorgeschlagen</MudChip>
+                        }
+                    }
+                </MudTd>
+                @if (Benutzer.IstPlattformAdmin)
+                {
+                    <MudTd DataLabel="Aktionen" Style="text-align:right">
+                        @if (context.Offiziell)
+                        {
+                            <div class="d-inline-flex gap-1">
+                                <MudTooltip Text="Ändern">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => BearbeitenAsync(context)"
+                                                   aria-label="Strecke ändern" />
+                                </MudTooltip>
+                                <MudTooltip Text="Löschen">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                                   OnClick="() => LoeschenAsync(context)" aria-label="Strecke löschen" />
+                                </MudTooltip>
+                            </div>
+                        }
+                    </MudTd>
+                }
+            </RowTemplate>
+        </MudTable>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">
+            @Gefiltert.Count von @_strecken.Count Strecken
+        </MudText>
+    }
+}
+
+@code {
+    private List<StreckeDto> _strecken = [];
+    private bool _laden = true;
+    private string? _fehler;
+    private string? _suche;
+
+    private List<StreckeDto> Gefiltert
+    {
+        get
+        {
+            var woerter = (_suche ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return _strecken
+                .Where(s => woerter.All(w => Enthaelt(s.Name, w) || Enthaelt(s.Ort, w) || Enthaelt(s.Variante, w)))
+                .ToList();
+        }
+    }
+
+    private static bool Enthaelt(string? text, string wort) =>
+        text?.Contains(wort, StringComparison.CurrentCultureIgnoreCase) == true;
+
+    protected override Task OnInitializedAsync() => LadenAsync();
+
+    private async Task LadenAsync()
+    {
+        _laden = true;
+        _fehler = null;
+        var ergebnis = await Api.StreckenAsync();
+        _fehler = ergebnis.Fehler;
+        _strecken = Sortiert(ergebnis.Wert ?? []);
+        _laden = false;
+    }
+
+    private static List<StreckeDto> Sortiert(IEnumerable<StreckeDto> liste) =>
+        liste.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(s => s.Variante ?? "", StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    private async Task BearbeitenAsync(StreckeDto? strecke)
+    {
+        var parameter = new DialogParameters<StreckeDialog> { { x => x.Strecke, strecke } };
+        var dialog = await Dialoge.ShowAsync<StreckeDialog>(strecke is null ? "Neue offizielle Strecke" : "Strecke ändern",
+            parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<StreckeDto>(dialog) is not { } gespeichert)
+            return;
+
+        _strecken = Sortiert(_strecken.Where(s => s.Id != gespeichert.Id).Append(gespeichert));
+        Snackbar.Add(strecke is null ? $"Strecke „{FahrzeugAnzeige.Strecke(gespeichert)}“ angelegt."
+            : $"Strecke „{FahrzeugAnzeige.Strecke(gespeichert)}“ gespeichert.", Severity.Success);
+    }
+
+    private async Task LoeschenAsync(StreckeDto strecke)
+    {
+        var name = FahrzeugAnzeige.Strecke(strecke);
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Strecke löschen?",
+                $"„{name}“ wird für alle gelöscht. Strecken, die schon in Veranstaltungen oder bei Leihkarts eingetragen sind, " +
+                "können nicht gelöscht werden.", "Löschen"))
+            return;
+
+        var ergebnis = await Api.OffizielleStreckeLoeschenAsync(strecke.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            var meldung = ergebnis.Status == System.Net.HttpStatusCode.Conflict
+                ? $"„{name}“ wird noch von Veranstaltungen oder Leihkarts verwendet und kann deshalb nicht gelöscht werden."
+                : ergebnis.Fehler!;
+            Snackbar.Add(meldung, Severity.Warning);
+            return;
+        }
+
+        _strecken = _strecken.Where(s => s.Id != strecke.Id).ToList();
+        Snackbar.Add($"Strecke „{name}“ gelöscht.", Severity.Success);
+    }
+}

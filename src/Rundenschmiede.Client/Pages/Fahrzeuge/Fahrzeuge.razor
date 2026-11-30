@@ -1,4 +1,261 @@
 @page "/fahrzeuge"
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject AktuellerBenutzer Benutzer
+@inject StammdatenApi Api
+@inject NavigationManager Navigation
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
 
-<Platzhalter Titel="Fahrzeuge" Meilenstein="Meilenstein 2"
-             Beschreibung="Leihkarts, eigene Karts und Autos der Organisation, mit Setup-Feldern und Vorlagen." />
+<PageTitle>Fahrzeuge · Rundenschmiede</PageTitle>
+
+<div class="d-flex align-center flex-wrap gap-2 mb-4">
+    <MudText Typo="Typo.h4" Class="flex-grow-1">Fahrzeuge</MudText>
+    @if (_bereit && OrgAuswahl.AktuelleId is { } orgId)
+    {
+        @if (Benutzer.DarfFahrzeugeVerwalten(orgId))
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Tune" Href="fahrzeuge/setup-felder">Setup-Felder</MudButton>
+        }
+        @if (Benutzer.AnlegbareTypen(orgId).Count > 0)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add"
+                       Disabled="_laden" OnClick="AnlegenAsync">
+                @(Benutzer.DarfFahrzeugeVerwalten(orgId) ? "Neues Fahrzeug" : "Neues Leihkart")
+            </MudButton>
+        }
+    }
+</div>
+
+@if (!_bereit || _laden)
+{
+    <Laden />
+}
+else if (OrgAuswahl.AktuelleId is null)
+{
+    <MudAlert Severity="Severity.Info">
+        Fahrzeuge gehören zu einer Organisation. Du bist noch in keiner Organisation.
+    </MudAlert>
+}
+else if (_fehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+    <MudButton Variant="Variant.Outlined" OnClick="() => LadenAsync()">Erneut versuchen</MudButton>
+}
+else
+{
+    <MudTabs Elevation="0" Rounded="true" TabPanelsClass="pt-4" @bind-ActivePanelIndex="_tab">
+        @foreach (var typ in Typen)
+        {
+            var liste = _fahrzeuge.Where(f => f.Typ == typ).ToList();
+            <MudTabPanel Text="@($"{FahrzeugAnzeige.TypMehrzahl(typ)} ({liste.Count})")" Icon="@FahrzeugAnzeige.Icon(typ)">
+                @if (liste.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Info">@LeerText(typ)</MudAlert>
+                }
+                else
+                {
+                    @if (typ != FahrzeugTyp.Leihkart)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                            Antippen öffnet das Fahrzeug mit seinen Setup-Vorlagen.
+                        </MudText>
+                    }
+                    <MudTable Items="liste" Breakpoint="Breakpoint.Sm" Hover="true" Outlined="true" Elevation="0" Dense="true"
+                              T="FahrzeugDto" OnRowClick="ZeileGeklickt"
+                              RowClass="@(typ == FahrzeugTyp.Leihkart ? "" : "cursor-pointer")">
+                        <HeaderContent>
+                            @if (typ == FahrzeugTyp.Leihkart)
+                            {
+                                <MudTh>Bahn</MudTh>
+                                <MudTh>Kartnummer</MudTh>
+                                <MudTh>Name</MudTh>
+                            }
+                            else
+                            {
+                                <MudTh>Name</MudTh>
+                                <MudTh>Klasse</MudTh>
+                                <MudTh>@(typ == FahrzeugTyp.EigenesKart ? "Chassis" : "Modell")</MudTh>
+                            }
+                            @if (DarfVerwalten)
+                            {
+                                <MudTh Style="text-align:right">Aktionen</MudTh>
+                            }
+                        </HeaderContent>
+                        <RowTemplate>
+                            @if (typ == FahrzeugTyp.Leihkart)
+                            {
+                                <MudTd DataLabel="Bahn">@(context.StreckeName ?? "–")</MudTd>
+                                <MudTd DataLabel="Kartnummer"><b>@context.Kartnummer</b></MudTd>
+                                <MudTd DataLabel="Name" Class="text-break">@context.Name</MudTd>
+                            }
+                            else
+                            {
+                                <MudTd DataLabel="Name" Class="text-break"><b>@context.Name</b></MudTd>
+                                <MudTd DataLabel="Klasse">@(context.Klasse ?? "–")</MudTd>
+                                <MudTd DataLabel="@(typ == FahrzeugTyp.EigenesKart ? "Chassis" : "Modell")">
+                                    @((typ == FahrzeugTyp.EigenesKart ? context.Chassis : context.Modell) ?? "–")
+                                </MudTd>
+                            }
+                            @if (DarfVerwalten)
+                            {
+                                <MudTd DataLabel="Aktionen" Style="text-align:right">
+                                    <div class="d-inline-flex gap-1" @onclick:stopPropagation="true">
+                                        <MudTooltip Text="Ändern">
+                                            <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => AendernAsync(context)"
+                                                           aria-label="Fahrzeug ändern" />
+                                        </MudTooltip>
+                                        <MudTooltip Text="Löschen">
+                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                                           OnClick="() => LoeschenAsync(context)" aria-label="Fahrzeug löschen" />
+                                        </MudTooltip>
+                                    </div>
+                                </MudTd>
+                            }
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </MudTabPanel>
+        }
+    </MudTabs>
+}
+
+@code {
+    private static readonly FahrzeugTyp[] Typen = [FahrzeugTyp.Leihkart, FahrzeugTyp.EigenesKart, FahrzeugTyp.Auto];
+
+    private List<FahrzeugDto> _fahrzeuge = [];
+    private bool _bereit;
+    private bool _laden = true;
+    private string? _fehler;
+    private int _tab;
+    private bool _tabGewaehlt;
+    private int _ladeNr;
+
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+    private bool DarfVerwalten => Benutzer.DarfFahrzeugeVerwalten(OrgId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        _bereit = true;
+        await LadenAsync();
+    }
+
+    private async void BeiOrgWechsel()
+    {
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                _tabGewaehlt = false;
+                await LadenAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception)
+        {
+            // Seite wurde inzwischen verlassen
+        }
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    /// <param name="mitSpinner">false: im Hintergrund neu laden (nach Änderungen), Liste bleibt stehen.</param>
+    private async Task LadenAsync(bool mitSpinner = true)
+    {
+        var nr = ++_ladeNr;
+        if (OrgAuswahl.AktuelleId is not { } orgId)
+        {
+            _fahrzeuge = [];
+            _laden = false;
+            return;
+        }
+
+        if (mitSpinner)
+            _laden = true;
+        _fehler = null;
+        var ergebnis = await Api.FahrzeugeAsync(orgId);
+        if (nr != _ladeNr)
+            return; // inzwischen andere Organisation gewählt
+
+        _fehler = ergebnis.Fehler;
+        _fahrzeuge = ergebnis.Wert ?? [];
+        _laden = false;
+
+        // Beim ersten Laden den ersten Typ zeigen, der Fahrzeuge hat
+        if (!_tabGewaehlt)
+        {
+            _tab = _fahrzeuge.Count > 0 ? Array.IndexOf(Typen, _fahrzeuge.Select(f => f.Typ).Min()) : 0;
+            _tabGewaehlt = true;
+        }
+    }
+
+    private string LeerText(FahrzeugTyp typ)
+    {
+        var text = $"Noch keine {FahrzeugAnzeige.TypMehrzahl(typ)}.";
+        return Benutzer.AnlegbareTypen(OrgId).Contains(typ) ? $"{text} Lege das erste mit „Neu“ oben an." : text;
+    }
+
+    private void ZeileGeklickt(TableRowClickEventArgs<FahrzeugDto> e)
+    {
+        if (e.Item is { HatSetup: true } f)
+            Navigation.NavigateTo($"fahrzeuge/{f.Id}");
+    }
+
+    private async Task AnlegenAsync()
+    {
+        var erlaubt = Benutzer.AnlegbareTypen(OrgId);
+        var parameter = new DialogParameters<FahrzeugDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.ErlaubteTypen, erlaubt },
+            { x => x.StartTyp, Typen[Math.Clamp(_tab, 0, Typen.Length - 1)] },
+        };
+        var dialog = await Dialoge.ShowAsync<FahrzeugDialog>(erlaubt.Count == 1 ? "Neues Leihkart" : "Neues Fahrzeug",
+            parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<FahrzeugDto>(dialog) is not { } neu)
+            return;
+
+        Snackbar.Add($"„{neu.Name}“ angelegt.", Severity.Success);
+        _tab = Array.IndexOf(Typen, neu.Typ);
+        await LadenAsync(mitSpinner: false);
+    }
+
+    private async Task AendernAsync(FahrzeugDto fahrzeug)
+    {
+        var parameter = new DialogParameters<FahrzeugDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.Fahrzeug, fahrzeug },
+        };
+        var dialog = await Dialoge.ShowAsync<FahrzeugDialog>("Fahrzeug ändern", parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<FahrzeugDto>(dialog) is not { } gespeichert)
+            return;
+
+        Snackbar.Add($"„{gespeichert.Name}“ gespeichert.", Severity.Success);
+        await LadenAsync(mitSpinner: false);
+    }
+
+    private async Task LoeschenAsync(FahrzeugDto fahrzeug)
+    {
+        var text = $"„{fahrzeug.Name}“ wird gelöscht"
+                   + (fahrzeug.HatSetup ? ", samt seinen Setup-Vorlagen. " : ". ")
+                   + "Fahrzeuge, die schon in Sessions eingetragen sind, können nicht gelöscht werden.";
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Fahrzeug löschen?", text, "Löschen"))
+            return;
+
+        var ergebnis = await Api.FahrzeugLoeschenAsync(OrgId, fahrzeug.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            var meldung = ergebnis.Status == System.Net.HttpStatusCode.Conflict
+                ? $"„{fahrzeug.Name}“ ist in Sessions eingetragen und kann deshalb nicht gelöscht werden."
+                : ergebnis.Fehler!;
+            Snackbar.Add(meldung, Severity.Warning);
+            return;
+        }
+
+        Snackbar.Add($"„{fahrzeug.Name}“ gelöscht.", Severity.Success);
+        await LadenAsync(mitSpinner: false);
+    }
+}

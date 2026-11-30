@@ -1,0 +1,72 @@
+@* Plattform-Admin: offizielle Strecke anlegen oder ändern. *@
+@inject StammdatenApi Api
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                          AutoFocus="true" HelperText="z. B. „Wachauring“" />
+            <MudTextField @bind-Value="_variante" Label="Variante (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="100"
+                          HelperText="z. B. „Grand Prix“, nur wenn es mehrere Layouts gibt. Name und Variante sind zusammen eindeutig." />
+            <MudTextField @bind-Value="_ort" Label="Ort (optional)" Variant="Variant.Outlined" Immediate="true" MaxLength="100" />
+            <MudNumericField T="int?" @bind-Value="_laenge" Label="Länge (optional)" Variant="Variant.Outlined" Min="1" Max="100000"
+                             Adornment="Adornment.End" AdornmentText="m" HideSpinButtons="true" Immediate="true" />
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Strecke is null ? "Anlegen" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>Bestehende offizielle Strecke zum Ändern, null für eine neue.</summary>
+    [Parameter] public StreckeDto? Strecke { get; set; }
+
+    private string? _name, _ort, _variante;
+    private int? _laenge;
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override void OnInitialized()
+    {
+        _name = Strecke?.Name;
+        _ort = Strecke?.Ort;
+        _variante = Strecke?.Variante;
+        _laenge = Strecke?.LaengeMeter;
+    }
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = Eingabe.Pflicht(_name, "Bitte einen Namen angeben.")
+                  ?? (_laenge is < 1 or > 100000 ? "Die Länge muss zwischen 1 und 100.000 m liegen." : null);
+        if (_fehler is not null)
+            return;
+
+        _laeuft = true;
+        var anfrage = new StreckeSpeichernAnfrage(_name!.Trim(), Text(_ort), Text(_variante), _laenge);
+        var ergebnis = Strecke is null
+            ? await Api.OffizielleStreckeAnlegenAsync(anfrage)
+            : await Api.OffizielleStreckeAendernAsync(Strecke.Id, anfrage);
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+
+    private static string? Text(string? wert) => string.IsNullOrWhiteSpace(wert) ? null : wert.Trim();
+}

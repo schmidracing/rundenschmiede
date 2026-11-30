@@ -1,0 +1,452 @@
+@page "/fahrzeuge/{Id:guid}"
+@using Rundenschmiede.Shared.Setup
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject AktuellerBenutzer Benutzer
+@inject StammdatenApi Api
+@inject NavigationManager Navigation
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_fahrzeug?.Name ?? "Fahrzeug") · Rundenschmiede</PageTitle>
+
+<NavigationLock OnBeforeInternalNavigation="VorNavigationAsync" ConfirmExternalNavigation="Geaendert" />
+
+<MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="fahrzeuge" Class="mb-2">Fahrzeuge</MudButton>
+
+@if (_laden)
+{
+    <Laden />
+}
+else if (_fehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+    <MudButton Variant="Variant.Outlined" OnClick="LadenAsync">Erneut versuchen</MudButton>
+}
+else if (_fahrzeug is { } f)
+{
+    <div class="d-flex align-center flex-wrap gap-2 mb-3">
+        <MudIcon Icon="@FahrzeugAnzeige.Icon(f.Typ)" Color="Color.Secondary" />
+        <MudText Typo="Typo.h4" Class="flex-grow-1 text-break">@f.Name</MudText>
+        @if (DarfFahrzeugVerwalten)
+        {
+            <MudTooltip Text="Fahrzeug ändern">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="FahrzeugAendernAsync" aria-label="Fahrzeug ändern" />
+            </MudTooltip>
+            <MudTooltip Text="Fahrzeug löschen">
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="FahrzeugLoeschenAsync" aria-label="Fahrzeug löschen" />
+            </MudTooltip>
+        }
+    </div>
+
+    <MudPaper Outlined="true" Class="pa-3 mb-4">
+        <MudGrid Spacing="2">
+            <MudItem xs="6" sm="3">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Typ</MudText>
+                <MudText>@FahrzeugAnzeige.Typ(f.Typ)</MudText>
+            </MudItem>
+            @if (f.Typ == FahrzeugTyp.Leihkart)
+            {
+                <MudItem xs="6" sm="3">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Bahn</MudText>
+                    <MudText>@(f.StreckeName ?? "–")</MudText>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Kartnummer</MudText>
+                    <MudText>@(f.Kartnummer ?? "–")</MudText>
+                </MudItem>
+            }
+            else
+            {
+                <MudItem xs="6" sm="3">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Klasse</MudText>
+                    <MudText>@(f.Klasse ?? "–")</MudText>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@(f.Typ == FahrzeugTyp.EigenesKart ? "Chassis" : "Modell")</MudText>
+                    <MudText>@((f.Typ == FahrzeugTyp.EigenesKart ? f.Chassis : f.Modell) ?? "–")</MudText>
+                </MudItem>
+            }
+        </MudGrid>
+    </MudPaper>
+
+    @if (!f.HatSetup)
+    {
+        <MudAlert Severity="Severity.Info">Leihkarts haben kein Setup und keine Setup-Vorlagen.</MudAlert>
+    }
+    else
+    {
+        <div class="d-flex align-center flex-wrap gap-2 mb-2">
+            <MudText Typo="Typo.h5" Class="flex-grow-1">Setup-Vorlagen</MudText>
+            @if (DarfVorlagenBearbeiten)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="VorlageAnlegenAsync">Neue Vorlage</MudButton>
+            }
+        </div>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+            Vorlagen wie „Standard Regen“ lassen sich später beim Setup eines Stints laden.
+            @if (DarfFahrzeugVerwalten)
+            {
+                <span>Welche Felder es gibt, legst du unter <MudLink Href="fahrzeuge/setup-felder" Color="Color.Secondary">Setup-Felder</MudLink> fest.</span>
+            }
+        </MudText>
+
+        @if (_vorlagen.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-3">
+                Noch keine Vorlagen@(DarfVorlagenBearbeiten ? ". Lege die erste mit „Neue Vorlage“ an." : ".")
+            </MudAlert>
+        }
+        else
+        {
+            <MudPaper Outlined="true" Class="mb-4">
+                @foreach (var v in _vorlagen)
+                {
+                    var gewaehlt = v.Id == _vorlage?.Id;
+                    <div class="d-flex align-center gap-1 px-2 py-1"
+                         style="@(gewaehlt ? "border-left:4px solid var(--mud-palette-secondary);background:var(--mud-palette-action-default-hover)" : "border-left:4px solid transparent")">
+                        <MudButton Variant="Variant.Text" Class="flex-grow-1 justify-start text-break" Style="text-transform:none"
+                                   StartIcon="@Icons.Material.Filled.Description" OnClick="() => VorlageOeffnenAsync(v)">
+                            @v.Name
+                        </MudButton>
+                        @if (DarfVorlagenBearbeiten)
+                        {
+                            <MudTooltip Text="Umbenennen">
+                                <MudIconButton Icon="@Icons.Material.Filled.DriveFileRenameOutline" OnClick="() => VorlageUmbenennenAsync(v)"
+                                               aria-label="@($"{v.Name} umbenennen")" />
+                            </MudTooltip>
+                            <MudTooltip Text="Löschen">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => VorlageLoeschenAsync(v)"
+                                               aria-label="@($"{v.Name} löschen")" />
+                            </MudTooltip>
+                        }
+                    </div>
+                }
+            </MudPaper>
+        }
+
+        @if (_vorlageLaden)
+        {
+            <Laden />
+        }
+        else if (_vorlage is { } vorlage)
+        {
+            <MudText Typo="Typo.h6" Class="mb-2 text-break">Vorlage „@vorlage.Name“</MudText>
+            @if (_felderFehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-3">@_felderFehler</MudAlert>
+            }
+            else
+            {
+                @if (!DarfVorlagenBearbeiten)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                        Vorlagen bearbeiten dürfen Org-Admins, Teamleiter und Mechaniker.
+                    </MudAlert>
+                }
+                <SetupWerteEditor Felder="_felder" Werte="_werte" NurLesen="!DarfVorlagenBearbeiten"
+                                  Vergleichswerte="@(DarfVorlagenBearbeiten ? _gespeichert : null)" VergleichBezeichnung="gespeichert"
+                                  WertGeaendert="_ => StateHasChanged()" />
+
+                @if (DarfVorlagenBearbeiten)
+                {
+                    <div class="d-flex justify-end flex-wrap gap-2 py-3"
+                         style="position:sticky;bottom:0;z-index:2;background:var(--mud-palette-background)">
+                        @if (Geaendert)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Warning" Class="flex-grow-1 align-self-center">
+                                @AnzahlAenderungen geänderte Werte
+                            </MudText>
+                        }
+                        <MudButton Variant="Variant.Outlined" Disabled="@(!Geaendert || _speichern)" OnClick="Verwerfen">Verwerfen</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Save"
+                                   Disabled="@(!Geaendert || _speichern)" OnClick="VorlageSpeichernAsync">
+                            @if (_speichern)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                            }
+                            Speichern
+                        </MudButton>
+                    </div>
+                }
+            }
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private FahrzeugDto? _fahrzeug;
+    private List<SetupVorlageKurzDto> _vorlagen = [];
+    private List<SetupFeldDto> _felder = [];
+    private string? _felderFehler;
+    private bool _laden = true;
+    private string? _fehler;
+    private Guid _orgId;
+
+    // Geöffnete Vorlage: aktuelle Werte im Editor und gespeicherter Stand
+    private SetupVorlageDto? _vorlage;
+    private Dictionary<Guid, string?> _werte = [];
+    private Dictionary<Guid, string?> _gespeichert = [];
+    private bool _vorlageLaden;
+    private bool _speichern;
+
+    private bool DarfFahrzeugVerwalten => Benutzer.DarfFahrzeugeVerwalten(_orgId);
+    private bool DarfVorlagenBearbeiten => Benutzer.DarfSetupVorlagenBearbeiten(_orgId);
+
+    private int AnzahlAenderungen => _vorlage is null ? 0 : SetupLogik.Unterschiede(_gespeichert, _werte).Count;
+    private bool Geaendert => AnzahlAenderungen > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        await LadenAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Wechsel zu einem anderen Fahrzeug auf derselben Seite
+        if (_fahrzeug is not null && _fahrzeug.Id != Id)
+            await LadenAsync();
+    }
+
+    // Das Fahrzeug gehört zur bisherigen Organisation: zurück zur Liste
+    private void BeiOrgWechsel()
+    {
+        if (OrgAuswahl.AktuelleId != _orgId)
+            InvokeAsync(() => Navigation.NavigateTo("fahrzeuge"));
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    private async Task LadenAsync()
+    {
+        _laden = true;
+        _fehler = null;
+        _vorlage = null;
+        if (OrgAuswahl.AktuelleId is not { } orgId)
+        {
+            _fehler = "Fahrzeuge gehören zu einer Organisation. Du bist noch in keiner Organisation.";
+            _laden = false;
+            return;
+        }
+        _orgId = orgId;
+
+        var fahrzeug = await Api.FahrzeugAsync(orgId, Id);
+        if (!fahrzeug.Erfolgreich)
+        {
+            _fehler = fahrzeug.Status == System.Net.HttpStatusCode.NotFound
+                ? "Das Fahrzeug gibt es nicht (mehr) oder es gehört zu einer anderen Organisation."
+                : fahrzeug.Fehler;
+            _laden = false;
+            return;
+        }
+        _fahrzeug = fahrzeug.Wert!;
+
+        if (_fahrzeug.HatSetup)
+        {
+            var vorlagenAufgabe = Api.SetupVorlagenAsync(orgId, Id);
+            var felderAufgabe = Api.SetupFelderAsync(orgId, _fahrzeug.Typ);
+            var vorlagen = await vorlagenAufgabe;
+            var felder = await felderAufgabe;
+            _fehler = vorlagen.Fehler;
+            _vorlagen = Sortiert(vorlagen.Wert ?? []);
+            _felderFehler = felder.Fehler;
+            _felder = felder.Wert ?? [];
+        }
+        _laden = false;
+    }
+
+    private static List<SetupVorlageKurzDto> Sortiert(IEnumerable<SetupVorlageKurzDto> liste) =>
+        liste.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    // ---------- Ungespeicherte Änderungen ----------
+
+    private async Task<bool> AenderungenVerwerfenOkAsync()
+    {
+        if (!Geaendert)
+            return true;
+        return await DialogStandard.BestaetigenAsync(Dialoge, "Änderungen verwerfen?",
+            $"Die Vorlage „{_vorlage!.Name}“ hat ungespeicherte Änderungen.", "Verwerfen");
+    }
+
+    private async Task VorNavigationAsync(LocationChangingContext kontext)
+    {
+        if (!await AenderungenVerwerfenOkAsync())
+            kontext.PreventNavigation();
+    }
+
+    private void Verwerfen() => _werte = new Dictionary<Guid, string?>(_gespeichert);
+
+    // ---------- Vorlagen ----------
+
+    private void VorlageUebernehmen(SetupVorlageDto vorlage)
+    {
+        _vorlage = vorlage;
+        _gespeichert = vorlage.Werte.ToDictionary(kv => kv.Key, kv => kv.Value);
+        _werte = new Dictionary<Guid, string?>(_gespeichert);
+    }
+
+    private async Task VorlageOeffnenAsync(SetupVorlageKurzDto v)
+    {
+        if (v.Id == _vorlage?.Id || !await AenderungenVerwerfenOkAsync())
+            return;
+
+        _vorlageLaden = true;
+        var ergebnis = await Api.SetupVorlageAsync(_orgId, Id, v.Id);
+        _vorlageLaden = false;
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+        VorlageUebernehmen(ergebnis.Wert!);
+    }
+
+    private async Task VorlageAnlegenAsync()
+    {
+        if (!await AenderungenVerwerfenOkAsync())
+            return;
+
+        SetupVorlageDto? neu = null;
+        var basis = _vorlage;
+        var parameter = new DialogParameters<NameDialog>
+        {
+            { x => x.Bezeichnung, "Name der Vorlage" },
+            { x => x.KnopfText, "Anlegen" },
+            { x => x.Hinweis, basis is null ? "z. B. „Standard Regen“. Die Werte trägst du danach ein."
+                                            : $"z. B. „Standard Regen“. Die Werte von „{basis.Name}“ werden übernommen." },
+            { x => x.Speichern, async name =>
+                {
+                    var ergebnis = await Api.SetupVorlageAnlegenAsync(_orgId, Id,
+                        new SetupVorlageSpeichernAnfrage(name, basis is null ? null : _gespeichert));
+                    neu = ergebnis.Wert;
+                    return ergebnis.Fehler;
+                } },
+        };
+        var dialog = await Dialoge.ShowAsync<NameDialog>("Neue Setup-Vorlage", parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<string>(dialog) is null || neu is null)
+            return;
+
+        _vorlagen = Sortiert(_vorlagen.Append(new SetupVorlageKurzDto(neu.Id, neu.FahrzeugId, neu.Name)));
+        VorlageUebernehmen(neu);
+        Snackbar.Add($"Vorlage „{neu.Name}“ angelegt.", Severity.Success);
+    }
+
+    private async Task VorlageUmbenennenAsync(SetupVorlageKurzDto v)
+    {
+        SetupVorlageDto? gespeichert = null;
+        var parameter = new DialogParameters<NameDialog>
+        {
+            { x => x.Bezeichnung, "Name der Vorlage" },
+            { x => x.Wert, v.Name },
+            { x => x.Speichern, async name =>
+                {
+                    // PUT ersetzt alle Werte: gespeicherte Werte der Vorlage mitschicken (nicht die ungespeicherten im Editor)
+                    IReadOnlyDictionary<Guid, string?> werte;
+                    if (v.Id == _vorlage?.Id)
+                        werte = _gespeichert;
+                    else
+                    {
+                        var aktuell = await Api.SetupVorlageAsync(_orgId, Id, v.Id);
+                        if (!aktuell.Erfolgreich)
+                            return aktuell.Fehler;
+                        werte = aktuell.Wert!.Werte;
+                    }
+                    var ergebnis = await Api.SetupVorlageAendernAsync(_orgId, Id, v.Id, new SetupVorlageSpeichernAnfrage(name, werte));
+                    gespeichert = ergebnis.Wert;
+                    return ergebnis.Fehler;
+                } },
+        };
+        var dialog = await Dialoge.ShowAsync<NameDialog>("Vorlage umbenennen", parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<string>(dialog) is null || gespeichert is null)
+            return;
+
+        _vorlagen = Sortiert(_vorlagen.Select(x => x.Id == v.Id ? x with { Name = gespeichert.Name } : x));
+        if (_vorlage?.Id == v.Id)
+            _vorlage = _vorlage with { Name = gespeichert.Name };
+        Snackbar.Add($"Vorlage heißt jetzt „{gespeichert.Name}“.", Severity.Success);
+    }
+
+    private async Task VorlageLoeschenAsync(SetupVorlageKurzDto v)
+    {
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Vorlage löschen?",
+                $"Die Vorlage „{v.Name}“ wird gelöscht. Setups in Stints, die damit geladen wurden, bleiben erhalten.", "Löschen"))
+            return;
+
+        var ergebnis = await Api.SetupVorlageLoeschenAsync(_orgId, Id, v.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+
+        _vorlagen = _vorlagen.Where(x => x.Id != v.Id).ToList();
+        if (_vorlage?.Id == v.Id)
+        {
+            _vorlage = null;
+            _werte = [];
+            _gespeichert = [];
+        }
+        Snackbar.Add($"Vorlage „{v.Name}“ gelöscht.", Severity.Success);
+    }
+
+    private async Task VorlageSpeichernAsync()
+    {
+        if (_vorlage is null)
+            return;
+        _speichern = true;
+        var ergebnis = await Api.SetupVorlageAendernAsync(_orgId, Id, _vorlage.Id,
+            new SetupVorlageSpeichernAnfrage(_vorlage.Name, _werte));
+        _speichern = false;
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+        VorlageUebernehmen(ergebnis.Wert!);
+        Snackbar.Add($"Vorlage „{_vorlage.Name}“ gespeichert.", Severity.Success);
+    }
+
+    // ---------- Fahrzeug ----------
+
+    private async Task FahrzeugAendernAsync()
+    {
+        var parameter = new DialogParameters<FahrzeugDialog>
+        {
+            { x => x.OrganisationId, _orgId },
+            { x => x.Fahrzeug, _fahrzeug },
+        };
+        var dialog = await Dialoge.ShowAsync<FahrzeugDialog>("Fahrzeug ändern", parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<FahrzeugDto>(dialog) is not { } gespeichert)
+            return;
+        _fahrzeug = gespeichert;
+        Snackbar.Add($"„{gespeichert.Name}“ gespeichert.", Severity.Success);
+    }
+
+    private async Task FahrzeugLoeschenAsync()
+    {
+        var f = _fahrzeug!;
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Fahrzeug löschen?",
+                $"„{f.Name}“ wird gelöscht{(f.HatSetup ? ", samt seinen Setup-Vorlagen" : "")}. " +
+                "Fahrzeuge, die schon in Sessions eingetragen sind, können nicht gelöscht werden.", "Löschen"))
+            return;
+
+        var ergebnis = await Api.FahrzeugLoeschenAsync(_orgId, f.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            var meldung = ergebnis.Status == System.Net.HttpStatusCode.Conflict
+                ? $"„{f.Name}“ ist in Sessions eingetragen und kann deshalb nicht gelöscht werden."
+                : ergebnis.Fehler!;
+            Snackbar.Add(meldung, Severity.Warning);
+            return;
+        }
+
+        Snackbar.Add($"„{f.Name}“ gelöscht.", Severity.Success);
+        _gespeichert = new Dictionary<Guid, string?>(_werte); // keine Rückfrage wegen ungespeicherter Änderungen
+        Navigation.NavigateTo("fahrzeuge");
+    }
+}

@@ -1,0 +1,68 @@
+@* Einen Namen eingeben (z. B. Setup-Vorlage anlegen oder umbenennen). Speichern läuft über den Aufrufer. *@
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            @if (!string.IsNullOrEmpty(Hinweis))
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@Hinweis</MudText>
+            }
+            <MudTextField @bind-Value="_name" Label="@Bezeichnung" Variant="Variant.Outlined" Immediate="true"
+                          MaxLength="100" AutoFocus="true" OnKeyDown="TasteAsync" />
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @KnopfText
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string Bezeichnung { get; set; } = "Name";
+    [Parameter] public string? Wert { get; set; }
+    [Parameter] public string? Hinweis { get; set; }
+    [Parameter] public string KnopfText { get; set; } = "Speichern";
+
+    /// <summary>Speichert den (getrimmten) Namen. Liefert eine Fehlermeldung oder null bei Erfolg.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<string?>> Speichern { get; set; } = null!;
+
+    private string? _name;
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override void OnInitialized() => _name = Wert;
+
+    private async Task TasteAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SpeichernAsync();
+    }
+
+    private async Task SpeichernAsync()
+    {
+        if (_laeuft)
+            return;
+        _fehler = Eingabe.Pflicht(_name, "Bitte einen Namen angeben.");
+        if (_fehler is not null)
+            return;
+
+        _laeuft = true;
+        var name = _name!.Trim();
+        _fehler = await Speichern(name);
+        _laeuft = false;
+        if (_fehler is null)
+            MudDialog.Close(DialogResult.Ok(name));
+    }
+}
