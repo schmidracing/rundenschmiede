@@ -149,11 +149,6 @@ code {
     min-width: 80px;
 }
 
-.skizze-flaeche {
-    min-height: 140px;
-    border-style: dashed !important;
-}
-
 /* ---------- Verwaltung ---------- */
 
 /* Link zum Weitergeben: markierbar, bricht nicht aus dem Dialog aus */

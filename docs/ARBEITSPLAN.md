@@ -32,9 +32,9 @@ Legende: `[x]` erledigt · `[ ]` offen · *(Agent X)* = zuständiger Subagent
 
 ## Phase 4: Auswertungs-Oberfläche und Veröffentlichung
 
-- [ ] **4A Client Auswertung** *(Agent Client-Auswertung)*: Rangliste, Diagramm Rundenverlauf, Stint-Vergleich mit Setup-Unterschieden, Saison-Fortschritt, meine Strecken *(MS3)*
-- [ ] **4B Veröffentlichung** *(Agent Veröffentlichung)*: Anleitung zum Veröffentlichen auf Papas Server (Linux/Windows), Produktions-Einstellungen *(MS3)*
-- [ ] **4C Setup-Editor zusammenführen** *(Agent Client-Aufräumen)*: StintSetupEditor (3B) nutzt SetupWerteEditor (3A), doppelte Logik entfernen
+- [x] **4A Client Auswertung** *(Agent Client-Auswertung)*: Rangliste, Diagramm Rundenverlauf, Stint-Vergleich mit Setup-Unterschieden, Saison-Fortschritt, meine Strecken *(MS3)*
+- [x] **4B Veröffentlichung** *(Agent Veröffentlichung)*: Anleitung zum Veröffentlichen auf Papas Server (Linux/Windows), Produktions-Einstellungen *(MS3)*
+- [x] **4C Setup-Editor zusammenführen** *(Agent Client-Aufräumen)*: StintSetupEditor (3B) nutzt SetupWerteEditor (3A), doppelte Logik entfernen
 
 **Prüfpunkt mit Florian:** Ab hier ist die App fürs Team nutzbar. Vor den nächsten Phasen gemeinsam testen.
 

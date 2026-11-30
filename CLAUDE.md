@@ -42,10 +42,10 @@ Paketversionen: Microsoft.* auf **10.0.15** (11.x braucht .NET 11, das ist nicht
 | DTO-Verträge | `Shared/Dtos/*Dtos.cs` | Jede Datei hat oben einen Kommentarblock mit allen Endpunkten und Statuscodes. Client-Dienste bauen dagegen |
 | `TestDaten` | `tests/.../Infrastruktur/TestDaten.cs` | `app.Benutzer("x").Rolle(team, TeamRolle.Fahrer).EinloggenAsync()`, `OrganisationAnlegenAsync`, `TeamAnlegenAsync`, `LesenAsync<T>()` |
 | `TestDatenStammdaten`, `TestDatenRenndaten`, `TestDatenAuswertung` | `tests/.../Infrastruktur/` | Strecke, Fahrzeug, Setup-Feld/-Vorlage, Veranstaltung, Session, Runden, Stints anlegen. `RennSzenarioAsync()` liefert ein komplettes Szenario mit eingeloggten Konten je Rolle |
-| Client-Dienste | `Client/Services/` | `AuthApi`, `AdminApi`, `OrganisationApi`, `StammdatenApi`, `RenndatenApi`, `RennAnzeige`, `ApiErgebnis<T>`/`ApiAufruf`, `Zwischenablage`, `Anzeige` (Datum/Rollen-Texte) |
+| Client-Dienste | `Client/Services/` | `AuthApi`, `AdminApi`, `OrganisationApi`, `StammdatenApi`, `RenndatenApi`, `RennAnzeige`, `AuswertungApi`, `AuswertungAnzeige`, `ApiErgebnis<T>`/`ApiAufruf`, `Zwischenablage`, `Anzeige` (Datum/Rollen-Texte) |
 | `OrgAuswahl`, `AktuellerBenutzer`, `AuthZustand` | `Client/Services/` | Gewählte Organisation (Event `Geaendert`), Rollen, Login-Status. `<NurOrgAdmin>`-Komponente |
-| Client-Komponenten | `Client/Components/` | `RundenVorschau` (gemeinsame Import-Vorschau, Parameter `Anfrage`/`WeitereQuellen` für CSV/Speedhive/OCR), `StintEinteilung`, `SetupWerteEditor`, `StintSetupEditor`, `KennzahlenAnzeige`, `RennDialoge.OptionenAsync` (Vollbild am Handy) |
-| `Beispieldaten` | `Client/Services/Beispieldaten.cs` | Nur für Skizzen. Beim Bauen echter Seiten ersetzen und `<VorschauHinweis />` entfernen |
+| Client-Komponenten | `Client/Components/` | `RundenVorschau` (gemeinsame Import-Vorschau, Parameter `Anfrage`/`WeitereQuellen` für CSV/Speedhive/OCR), `StintEinteilung`, `SetupWerteEditor`, `StintSetupEditor`, `SetupWerte` (gemeinsame Setup-Hilfen), `KennzahlenAnzeige`, `RennDialoge.OptionenAsync` (Vollbild am Handy). `Diagramme/` (MudChart gekapselt: `RundenverlaufDiagramm`, `FortschrittDiagramm`), `Auswertung/` (`VeranstaltungsWahl`, `RanglisteTabelle`, …) |
+| Betrieb | `Api/Betrieb/`, `deploy/`, `scripts/` | Datenbank-Vorbereitung (WAL, Anbieter-Schalter), Health-Check `/api/health`, Rate-Limit für Login/Einladung/Reset. Anleitung: [docs/VEROEFFENTLICHEN.md](docs/VEROEFFENTLICHEN.md) |
 
 DateTime wird zentral als UTC gespeichert und gelesen (Konverter im `AppDbContext`).
 
