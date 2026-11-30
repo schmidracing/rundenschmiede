@@ -495,3 +495,5 @@ appsettings.Development.local.json
 uploads/
 # Node / Playwright
 node_modules/
+# Daten der App (SQLite, Data-Protection-Schlüssel)
+daten/

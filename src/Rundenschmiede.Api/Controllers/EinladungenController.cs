@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 using Rundenschmiede.Api.Auth;
+using Rundenschmiede.Api.Betrieb;
 using Rundenschmiede.Api.Data;
 using Rundenschmiede.Api.Domain;
 using Rundenschmiede.Shared.Dtos;
@@ -33,6 +35,7 @@ public class EinladungenController(
     }
 
     [HttpPost("annehmen")]
+    [EnableRateLimiting(AnmeldeLimit.Richtlinie)]
     public async Task<ActionResult<AktuellerBenutzerDto>> Annehmen(EinladungAnnehmenAnfrage anfrage)
     {
         if (await OffeneEinladungAsync(anfrage.Token) is not { } offen) return Ungueltig(Ungueltig_);

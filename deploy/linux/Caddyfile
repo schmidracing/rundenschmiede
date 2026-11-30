@@ -1,0 +1,14 @@
+# Caddy als Reverse Proxy mit automatischem HTTPS (Let's Encrypt).
+# Ablegen unter /etc/caddy/Caddyfile, dann:  sudo systemctl reload caddy
+#
+# Voraussetzungen:
+# - Die Domain (Platzhalter unten ersetzen) zeigt per DNS-Eintrag (A/AAAA) auf diesen Server
+# - Ports 80 und 443 sind in der Firewall offen
+#
+# Caddy holt und verlängert das Zertifikat selbst, leitet http auf https um und setzt
+# X-Forwarded-For und X-Forwarded-Proto. Die App vertraut dem, weil Caddy auf demselben Rechner läuft.
+
+rundenschmiede.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:5000
+}

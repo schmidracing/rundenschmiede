@@ -1,0 +1,50 @@
+# systemd-Dienst für die Rundenschmiede (Linux, z. B. Ubuntu)
+# Installieren:  sudo cp rundenschmiede.service /etc/systemd/system/
+#                sudo systemctl daemon-reload && sudo systemctl enable --now rundenschmiede
+# Logs ansehen:  journalctl -u rundenschmiede -f
+#
+# Programm:  /opt/rundenschmiede            (gehört root, der Dienst darf dort nur lesen)
+# Daten:     /var/lib/rundenschmiede        (Datenbank + Schlüssel, legt systemd über StateDirectory an)
+# Seed:      /etc/rundenschmiede/seed.env   (nur für den ersten Start, danach löschen)
+
+[Unit]
+Description=Rundenschmiede (Rundenzeiten- und Setup-Logbuch)
+After=network.target
+
+[Service]
+Type=exec
+User=rundenschmiede
+Group=rundenschmiede
+WorkingDirectory=/opt/rundenschmiede
+ExecStart=/usr/bin/dotnet /opt/rundenschmiede/Rundenschmiede.Api.dll
+Restart=always
+RestartSec=10
+# Sauber herunterfahren (SQLite schreibt dann alles fertig)
+KillSignal=SIGINT
+TimeoutStopSec=30
+SyslogIdentifier=rundenschmiede
+
+# Legt /var/lib/rundenschmiede an und gibt es dem Benutzer rundenschmiede (Rechte 0700)
+StateDirectory=rundenschmiede
+StateDirectoryMode=0700
+
+Environment=ASPNETCORE_ENVIRONMENT=Production
+# Nur lokal erreichbar, nach außen geht alles über Caddy/nginx (HTTPS)
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment=DOTNET_NOLOGO=1
+Environment="ConnectionStrings__Default=Data Source=/var/lib/rundenschmiede/rundenschmiede.db"
+Environment=DataProtection__Verzeichnis=/var/lib/rundenschmiede/schluessel
+# Nur Anfragen an die eigene Domain annehmen (Platzhalter ersetzen). localhost/127.0.0.1 für curl auf dem Server
+Environment=AllowedHosts=rundenschmiede.example.com;localhost;127.0.0.1
+# Erster Admin: Seed__AdminEmail, Seed__AdminBenutzername, Seed__AdminPasswort.
+# Das "-" bedeutet: Datei darf fehlen (nach dem ersten Start löschen).
+EnvironmentFile=-/etc/rundenschmiede/seed.env
+
+# Etwas Absicherung
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

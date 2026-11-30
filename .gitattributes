@@ -1,0 +1,3 @@
+# Dateien für Linux-Server immer mit LF, sonst laufen Skripte und Dienst-Dateien dort nicht
+*.sh text eol=lf
+deploy/linux/** text eol=lf

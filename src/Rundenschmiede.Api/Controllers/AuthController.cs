@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Rundenschmiede.Api.Auth;
+using Rundenschmiede.Api.Betrieb;
 using Rundenschmiede.Api.Data;
 using Rundenschmiede.Api.Domain;
 using Rundenschmiede.Shared.Dtos;
@@ -17,6 +19,7 @@ public class AuthController(
     Berechtigungen rechte) : ApiControllerBasis
 {
     [HttpPost("login")]
+    [EnableRateLimiting(AnmeldeLimit.Richtlinie)]
     [AllowAnonymous]
     public async Task<ActionResult<AktuellerBenutzerDto>> Login(LoginAnfrage anfrage)
     {
@@ -51,6 +54,7 @@ public class AuthController(
 
     /// <summary>Neues Passwort mit dem Link vom Org-Admin setzen (anonym).</summary>
     [HttpPost("passwort-zuruecksetzen")]
+    [EnableRateLimiting(AnmeldeLimit.Richtlinie)]
     [AllowAnonymous]
     public async Task<IActionResult> PasswortZuruecksetzen(PasswortZuruecksetzenAnfrage anfrage)
     {

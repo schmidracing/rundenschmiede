@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Dev-Einstellungen (Seed-Passwort) nicht mit veröffentlichen -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Rundenschmiede.Shared\Rundenschmiede.Shared.csproj" />
     <ProjectReference Include="..\Rundenschmiede.Client\Rundenschmiede.Client.csproj" />
   </ItemGroup>
