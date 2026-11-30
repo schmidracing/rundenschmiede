@@ -14,9 +14,9 @@ Legende: `[x]` erledigt · `[ ]` offen · *(Agent X)* = zuständiger Subagent
 
 ## Phase 1: Login, Rechenkern, Oberflächen-Gerüst (parallel)
 
-- [ ] **1A Backend Login und Rollen** *(Agent Backend-Auth)*: Login/Logout/Ich, Einladungen (Link anzeigen statt E-Mail, Passwort setzen), Plattform-Admin (Organisationen anlegen/sperren, Seed des ersten Admins), Org-Admin (Teams, Mitglieder, Rollen mit seit/bis, Einladungen, Teamleiter ernennen), zentraler Berechtigungsdienst, Tests für jede Rechte-Regel *(MS1)*
-- [ ] **1B Rechenkern in Shared** *(Agent Rechenkern)*: Zeitformat/Parser, Text-/CSV-Rundenparser, Stint-Grenzen-Vorschlag (Boxenrunden), Kennzahlen (Bestzeit, Abstand s/%, Ø beste 5, Konstanz mit Ausreißer-Grenze, Runden im Fenster), Setup-Übernahme/Diff, Tests *(MS2, MS3, MS5)*
-- [ ] **1C Client-Gerüst** *(Agent Client-Shell)*: Layout + Navigation (Handy-tauglich), Auth-State, Login-Seite, Einladung annehmen, Organisations-Auswahl oben, Skizzen der Hauptseiten *(Schritt 0, MS1)*
+- [x] **1A Backend Login und Rollen** *(Agent Backend-Auth)*: Login/Logout/Ich, Einladungen (Link anzeigen statt E-Mail, Passwort setzen), Plattform-Admin (Organisationen anlegen/sperren, Seed des ersten Admins), Org-Admin (Teams, Mitglieder, Rollen mit seit/bis, Einladungen, Teamleiter ernennen), zentraler Berechtigungsdienst, Tests für jede Rechte-Regel *(MS1)*
+- [x] **1B Rechenkern in Shared** *(Agent Rechenkern)*: Zeitformat/Parser, Text-/CSV-Rundenparser, Stint-Grenzen-Vorschlag (Boxenrunden), Kennzahlen (Bestzeit, Abstand s/%, Ø beste 5, Konstanz mit Ausreißer-Grenze, Runden im Fenster), Setup-Übernahme/Diff, Tests *(MS2, MS3, MS5)*
+- [x] **1C Client-Gerüst** *(Agent Client-Shell)*: Layout + Navigation (Handy-tauglich), Auth-State, Login-Seite, Einladung annehmen, Organisations-Auswahl oben, Skizzen der Hauptseiten *(Schritt 0, MS1)*
 
 ## Phase 2: Verwaltung und Renndaten-Backend (parallel)
 

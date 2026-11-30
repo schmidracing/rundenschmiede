@@ -25,6 +25,23 @@ dotnet ef migrations add <Name> -p src/Rundenschmiede.Api -o Data/Migrations   #
 
 Paketversionen: Microsoft.* auf **10.0.15** (11.x braucht .NET 11, das ist nicht installiert). Keine Pakete mit bekannten Sicherheitslücken (NU1903) einchecken.
 
+**Dev-Login** (Seed aus `appsettings.Development.json`): `admin@rundenschmiede.local` / `Admin1234!`. Ist Plattform-Admin und Org-Admin + Teamleiter der Demo-Organisation „Schmid Racing“.
+
+## Vorhandene Bausteine (nutzen statt neu bauen)
+
+| Baustein | Wo | Wofür |
+|---|---|---|
+| `Berechtigungen` | `Api/Auth/Berechtigungen.cs` | Alle Rechteprüfungen, z. B. `DarfVeranstaltungSehenAsync`, `DarfTeamRenndatenBearbeitenAsync`, `DarfSetupsBearbeitenAsync`, `SichtbareVeranstaltungenAsync(orgId)` |
+| `Zeitformat` | `Shared/Zeitformat.cs` | ms formatieren und parsen, Abstände (`AbstandDeutsch` → „−0,3 s“) |
+| `RundenParser` | `Shared/Import/` | Text/CSV → Runden + Fehlerliste |
+| `StintVorschlag`, `Kennzahlen`, `Rangliste`, `BestzeitVergleich` | `Shared/Auswertung/` | Stint-Grenzen, Kennzahlen, Rangliste |
+| `SetupLogik` | `Shared/Setup/` | Übernahme vom vorherigen Stint, Vorlage laden, Unterschiede |
+| `TestDaten` | `tests/.../Infrastruktur/TestDaten.cs` | `app.Benutzer("x").Rolle(team, TeamRolle.Fahrer).EinloggenAsync()`, `OrganisationAnlegenAsync`, `TeamAnlegenAsync`, `LesenAsync<T>()` |
+| `OrgAuswahl`, `AktuellerBenutzer`, `AuthZustand` | `Client/Services/` | Gewählte Organisation (Event `Geaendert`), Rollen, Login-Status. `<NurOrgAdmin>`-Komponente |
+| `Beispieldaten` | `Client/Services/Beispieldaten.cs` | Nur für Skizzen. Beim Bauen echter Seiten ersetzen und `<VorschauHinweis />` entfernen |
+
+DateTime wird zentral als UTC gespeichert und gelesen (Konverter im `AppDbContext`).
+
 ## Konventionen
 
 **Sprache**
@@ -63,7 +80,7 @@ Paketversionen: Microsoft.* auf **10.0.15** (11.x braucht .NET 11, das ist nicht
 ## Zusammenarbeit (Orchestrator und Subagents)
 
 - Arbeit läuft in Teilen laut `docs/ARBEITSPLAN.md`. Jeder Subagent bekommt einen klar abgegrenzten Teil und eigene Dateien
-- Parallele Subagents arbeiten je in einem **eigenen Git-Worktree**, damit sich parallele Builds nicht gegenseitig die `obj/`-Ordner sperren. Im Worktree zuerst `dotnet tool restore`
+- Parallele Subagents arbeiten je in einem **eigenen Git-Worktree** unter `C:/rundenschmiede-wt/<Teil>` (Branch `teil-<Teil>`), damit sich parallele Builds nicht gegenseitig die `obj/`-Ordner sperren. Im Worktree zuerst `dotnet tool restore`. Zum Testen mit laufender App einen eigenen Port verwenden (`--urls http://localhost:51xx`) und nur den eigenen Prozess beenden. Die eingebaute Worktree-Isolation von Claude Code scheitert hier (Laufwerksbuchstabe `c:` vs. `C:`), daher legt der Orchestrator die Worktrees selbst an
 - **Pro Teil genau ein Commit** im Worktree, wenn Build und alle Tests grün sind. Der Orchestrator prüft und übernimmt ihn per `git cherry-pick` auf `main`. Subagents pushen und mergen nie
 - Commit-Nachrichten auf Deutsch: Erste Zeile `<Teil>: <was>` (z. B. `1A Login und Rollen: ...`), danach eine Liste der Änderungen, am Ende die Zeile `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
 - Keine Migrationen in Subagents (siehe Datenmodell). Modelländerungen im Abschlussbericht melden

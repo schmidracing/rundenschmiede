@@ -29,6 +29,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Folgen> Folgen => Set<Folgen>();
     public DbSet<Einladung> Einladungen => Set<Einladung>();
 
+    /// <summary>
+    /// Alle DateTime-Werte werden als UTC gespeichert und als UTC (Kind = Utc) gelesen.
+    /// SQLite kennt keine Zeitzonen, ohne das käme Kind = Unspecified zurück.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder c)
+    {
+        c.Properties<DateTime>().HaveConversion<UtcKonverter>();
+        c.Properties<DateTime?>().HaveConversion<UtcKonverter>();
+    }
+
+    private sealed class UtcKonverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+        v => v.Kind == DateTimeKind.Utc ? v : v.ToUniversalTime(),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);

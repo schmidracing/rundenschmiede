@@ -46,3 +46,26 @@ public class GrundgeruestTests
         });
     }
 }
+
+public class UtcTests
+{
+    [Fact]
+    public async Task DateTime_kommt_als_Utc_aus_der_Datenbank()
+    {
+        using var app = new TestApp();
+        var id = Guid.Empty;
+        await app.MitDb(async db =>
+        {
+            var org = new Organisation { Name = "Utc" };
+            db.Organisationen.Add(org);
+            await db.SaveChangesAsync();
+            id = org.Id;
+        });
+        await app.MitDb(db =>
+        {
+            var org = db.Organisationen.Single(o => o.Id == id);
+            Assert.Equal(DateTimeKind.Utc, org.GeaendertAm.Kind);
+            return Task.CompletedTask;
+        });
+    }
+}
