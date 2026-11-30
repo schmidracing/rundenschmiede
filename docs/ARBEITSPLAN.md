@@ -20,9 +20,9 @@ Legende: `[x]` erledigt · `[ ]` offen · *(Agent X)* = zuständiger Subagent
 
 ## Phase 2: Verwaltung und Renndaten-Backend (parallel)
 
-- [ ] **2A Client Verwaltung** *(Agent Client-Verwaltung)*: Plattform-Admin-Seiten, Org-Admin-Seiten (Teams, Mitglieder, Rollen, Einladungen) *(MS1)*
-- [ ] **2B Backend Stammdaten** *(Agent Backend-Stammdaten)*: Fahrzeuge (Leihkart/Kart/Auto), offizielle Strecken (+ Seed), Setup-Felder mit Startvorlagen pro Fahrzeugtyp, Setup-Vorlagen *(MS2)*
-- [ ] **2C Backend Renndaten** *(Agent Backend-Renndaten)*: Veranstaltung → Session → Fahrzeug, Runden per Text einfügen, ungültig markieren, Stints mit Vorschlag und Fahrer, Setup pro Stint mit Übernahme vom vorherigen Stint *(MS2)*
+- [x] **2A Client Verwaltung** *(Agent Client-Verwaltung)*: Plattform-Admin-Seiten, Org-Admin-Seiten (Teams, Mitglieder, Rollen, Einladungen) *(MS1)*
+- [x] **2B Backend Stammdaten** *(Agent Backend-Stammdaten)*: Fahrzeuge (Leihkart/Kart/Auto), offizielle Strecken (+ Seed), Setup-Felder mit Startvorlagen pro Fahrzeugtyp, Setup-Vorlagen *(MS2)*
+- [x] **2C Backend Renndaten** *(Agent Backend-Renndaten)*: Veranstaltung → Session → Fahrzeug, Runden per Text einfügen, ungültig markieren, Stints mit Vorschlag und Fahrer, Setup pro Stint mit Übernahme vom vorherigen Stint *(MS2)*
 
 ## Phase 3: Renndaten-Oberfläche und Auswertungs-Backend (parallel)
 

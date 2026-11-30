@@ -87,9 +87,9 @@ public class SetupUndDetailTests
         var reifen = await app.SetupFeldAnlegenAsync(r.Org, "Reifen");
         await app.RundenAnlegenAsync(r.SessionFahrzeug, 62_000, 61_000);
         var stint = await app.StintAnlegenAsync(r.SessionFahrzeug, 1, 2, r.Fahrer.Id, new() { [druck] = "0,6", [ritzel] = "11" });
-        var regen = await app.SetupVorlageAnlegenAsync(r.Kart, "Standard Regen", new() { [druck] = "0,9", [reifen] = "Regen", [ritzel] = "" });
+        var regen = await app.SetupVorlageAnlegenAsync(r.Kart, "Standard Regen", (druck, "0,9"), (reifen, "Regen"), (ritzel, ""));
         var anderesKart = await app.FahrzeugAnlegenAsync(r.Org, name: "Kart 2");
-        var fremdeVorlage = await app.SetupVorlageAnlegenAsync(anderesKart, "Andere", new() { [druck] = "1,0" });
+        var fremdeVorlage = await app.SetupVorlageAnlegenAsync(anderesKart, "Andere", (druck, "1,0"));
         var url = $"{r.StintUrl(stint)}/setup/vorlage";
 
         var setup = await (await r.Mechaniker.Client.PostAsync($"{url}/{regen}", null)).LesenAsync<StintSetupDto>();
@@ -129,7 +129,7 @@ public class SetupUndDetailTests
         var leihUrl = $"{r.SessionUrl}/fahrzeuge/{sf}/stints/{leihStint}/setup";
         Assert.Contains("Leihkart", await (await tl.GetAsync(leihUrl)).FehlerAsync(HttpStatusCode.BadRequest));
         await (await tl.PutAsJsonAsync(leihUrl, new StintSetupSpeichernAnfrage(new Dictionary<Guid, string?>()))).FehlerAsync(HttpStatusCode.BadRequest);
-        var vorlage = await app.SetupVorlageAnlegenAsync(leihkart, "X", new() { [kartFeld] = "1" });
+        var vorlage = await app.SetupVorlageAnlegenAsync(leihkart, "X", (kartFeld, "1"));
         await (await tl.PostAsync($"{leihUrl}/vorlage/{vorlage}", null)).FehlerAsync(HttpStatusCode.BadRequest);
         // neuer Stint beim Leihkart übernimmt nichts
         var neu = await (await tl.PutAsJsonAsync($"{r.SessionUrl}/fahrzeuge/{sf}/stints", new StintsSpeichernAnfrage(

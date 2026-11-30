@@ -4,7 +4,7 @@ using Rundenschmiede.Shared;
 namespace Rundenschmiede.Tests.Infrastruktur;
 
 /// <summary>
-/// Testdaten für Renndaten (Teil 2C): Stammdaten (Strecke, Fahrzeug, Setup-Felder, Vorlagen) und Renndaten direkt in der DB.
+/// Testdaten für Renndaten (Teil 2C). Strecke/Fahrzeug/Vorlage kommen aus TestDatenStammdaten direkt in der DB.
 /// Beispiel:
 /// <code>
 /// var r = await app.RennSzenarioAsync();          // Org, Team, Strecke, Kart, Veranstaltung, Session, Session-Fahrzeug, Konten
@@ -15,20 +15,6 @@ namespace Rundenschmiede.Tests.Infrastruktur;
 /// </summary>
 public static class TestDatenRenndaten
 {
-    public static async Task<Guid> StreckeAnlegenAsync(this TestApp app, string name = "Wachauring", bool offiziell = true)
-    {
-        var s = new Strecke { Name = name, Offiziell = offiziell };
-        await app.MitDb(async db => { db.Strecken.Add(s); await db.SaveChangesAsync(); });
-        return s.Id;
-    }
-
-    public static async Task<Guid> FahrzeugAnlegenAsync(this TestApp app, Guid organisationId, FahrzeugTyp typ = FahrzeugTyp.EigenesKart, string name = "Kart 1")
-    {
-        var f = new Fahrzeug { OrganisationId = organisationId, Typ = typ, Name = name };
-        await app.MitDb(async db => { db.Fahrzeuge.Add(f); await db.SaveChangesAsync(); });
-        return f.Id;
-    }
-
     public static async Task<Guid> SetupFeldAnlegenAsync(this TestApp app, Guid organisationId, string name,
         FahrzeugTyp typ = FahrzeugTyp.EigenesKart, int reihenfolge = 0)
     {
@@ -37,14 +23,6 @@ public static class TestDatenRenndaten
         return f.Id;
     }
 
-    public static async Task<Guid> SetupVorlageAnlegenAsync(this TestApp app, Guid fahrzeugId, string name, Dictionary<Guid, string?> werte)
-    {
-        var v = new SetupVorlage { FahrzeugId = fahrzeugId, Name = name };
-        foreach (var (feld, wert) in werte)
-            v.Werte.Add(new SetupVorlageWert { SetupVorlageId = v.Id, SetupFeldId = feld, Wert = wert });
-        await app.MitDb(async db => { db.SetupVorlagen.Add(v); await db.SaveChangesAsync(); });
-        return v.Id;
-    }
 
     public static async Task<Guid> VeranstaltungAnlegenAsync(this TestApp app, Guid teamId, Guid streckeId, string name = "Rennwochenende", DateOnly? von = null)
     {
@@ -99,8 +77,8 @@ public static class TestDatenRenndaten
     {
         var org = await app.OrganisationAnlegenAsync(praefix + "Org");
         var team = await app.TeamAnlegenAsync(org, praefix + "Team");
-        var strecke = await app.StreckeAnlegenAsync();
-        var kart = await app.FahrzeugAnlegenAsync(org);
+        var strecke = await app.StreckeAnlegenAsync("Wachauring");
+        var kart = await app.FahrzeugAnlegenAsync(org, name: "Kart 1");
         var v = await app.VeranstaltungAnlegenAsync(team, strecke);
         var s = await app.SessionAnlegenAsync(v);
         var sf = await app.SessionFahrzeugAnlegenAsync(s, kart);
