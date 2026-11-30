@@ -39,3 +39,59 @@ public static class ApiFehler
         return standard;
     }
 }
+
+/// <summary>Kein Rückgabewert (z. B. bei 204 No Content).</summary>
+public readonly record struct Leer;
+
+/// <summary>
+/// Gemeinsamer Ablauf für typisierte API-Dienste: Aufruf ausführen, Erfolg lesen,
+/// Fehler als deutsche Meldung aus ProblemDetails übernehmen.
+/// </summary>
+internal static class ApiAufruf
+{
+    /// <summary>Führt den Aufruf aus und liest bei Erfolg den Inhalt als <typeparamref name="T"/>.</summary>
+    public static async Task<ApiErgebnis<T>> MitInhaltAsync<T>(Func<Task<HttpResponseMessage>> aufruf, string standardFehler)
+    {
+        try
+        {
+            using var antwort = await aufruf();
+            if (!antwort.IsSuccessStatusCode)
+                return ApiErgebnis<T>.Fehlgeschlagen(await FehlerAsync(antwort, standardFehler), antwort.StatusCode);
+
+            var wert = await antwort.Content.ReadFromJsonAsync<T>();
+            return wert is null
+                ? ApiErgebnis<T>.Fehlgeschlagen("Unerwartete Antwort vom Server.", antwort.StatusCode)
+                : new ApiErgebnis<T>(wert, null, antwort.StatusCode);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiErgebnis<T>.Fehlgeschlagen(ApiFehler.KeineVerbindung);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return ApiErgebnis<T>.Fehlgeschlagen("Unerwartete Antwort vom Server.");
+        }
+    }
+
+    /// <summary>Führt einen Aufruf ohne Rückgabeinhalt aus (z. B. 204 bei DELETE).</summary>
+    public static async Task<ApiErgebnis<Leer>> OhneInhaltAsync(Func<Task<HttpResponseMessage>> aufruf, string standardFehler)
+    {
+        try
+        {
+            using var antwort = await aufruf();
+            return antwort.IsSuccessStatusCode
+                ? new ApiErgebnis<Leer>(default, null, antwort.StatusCode)
+                : ApiErgebnis<Leer>.Fehlgeschlagen(await FehlerAsync(antwort, standardFehler), antwort.StatusCode);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiErgebnis<Leer>.Fehlgeschlagen(ApiFehler.KeineVerbindung);
+        }
+    }
+
+    // 401 leitet der NichtAngemeldetHandler zum Login weiter, die Meldung ist nur der Vollständigkeit halber da.
+    private static Task<string> FehlerAsync(HttpResponseMessage antwort, string standardFehler) =>
+        antwort.StatusCode == HttpStatusCode.Unauthorized
+            ? Task.FromResult("Bitte melde dich erneut an.")
+            : ApiFehler.MeldungLesenAsync(antwort, standardFehler);
+}

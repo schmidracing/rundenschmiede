@@ -153,3 +153,68 @@ code {
     min-height: 140px;
     border-style: dashed !important;
 }
+
+/* ---------- Verwaltung ---------- */
+
+/* Link zum Weitergeben: markierbar, bricht nicht aus dem Dialog aus */
+.link-feld {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.85rem;
+    color: var(--mud-palette-text-primary);
+    background-color: var(--mud-palette-background-gray);
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+}
+
+/* Teamfarbe */
+.farbe-punkt {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    border-radius: 50%;
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
+.team-karte {
+    border-left-width: 4px !important;
+}
+
+.farbe-wahl {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.farbe-wahl.gewaehlt {
+    outline: 3px solid var(--mud-palette-text-primary);
+    outline-offset: 2px;
+}
+
+.farbe-keine {
+    background-color: transparent;
+    border-color: var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-secondary);
+}
+
+/* Abgelaufene Rollen: sichtbar, aber ausgegraut */
+.rolle-abgelaufen {
+    opacity: 0.5;
+}
+
+.team-mitglied + .team-mitglied {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.text-break {
+    word-break: break-word;
+}

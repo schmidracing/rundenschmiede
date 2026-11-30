@@ -104,4 +104,12 @@ public sealed class AuthApi(HttpClient http)
             return ApiErgebnis<AktuellerBenutzerDto>.Fehlgeschlagen(ApiFehler.KeineVerbindung);
         }
     }
+
+    /// <summary>
+    /// Neues Passwort über den Link vom Org-Admin setzen (anonym).
+    /// 400 bei ungültigem/abgelaufenem Link oder zu schwachem Passwort, die Meldung kommt vom Server.
+    /// </summary>
+    public Task<ApiErgebnis<Leer>> PasswortZuruecksetzenAsync(PasswortZuruecksetzenAnfrage anfrage) =>
+        ApiAufruf.OhneInhaltAsync(() => http.PostAsJsonAsync("api/auth/passwort-zuruecksetzen", anfrage),
+            "Das Passwort konnte nicht geändert werden.");
 }

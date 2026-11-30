@@ -1,0 +1,34 @@
+@* Vollständiger Link zum Weitergeben: markierbares Textfeld und Kopieren-Knopf.
+   Klappt das Kopieren nicht (z. B. http über LAN-IP), bleibt das Feld zum Markieren. *@
+@inject Zwischenablage Zwischenablage
+@inject ISnackbar Snackbar
+
+<div class="d-flex align-center gap-2">
+    <input class="link-feld" readonly value="@Link" aria-label="Link" onfocus="this.select()" onclick="this.select()" />
+    <MudTooltip Text="Link kopieren">
+        <MudIconButton Icon="@(_kopiert ? Icons.Material.Filled.Check : Icons.Material.Filled.ContentCopy)"
+                       Color="Color.Secondary" Variant="Variant.Filled" OnClick="KopierenAsync" aria-label="Link kopieren" />
+    </MudTooltip>
+</div>
+@if (_kopierenFehlgeschlagen)
+{
+    <MudText Typo="Typo.caption" Color="Color.Warning" Class="mt-1 d-block">
+        Kopieren war nicht möglich. Bitte den Link oben markieren und selbst kopieren.
+    </MudText>
+}
+
+@code {
+    /// <summary>Vollständige URL (nicht relativ).</summary>
+    [Parameter, EditorRequired] public string Link { get; set; } = "";
+
+    private bool _kopiert;
+    private bool _kopierenFehlgeschlagen;
+
+    private async Task KopierenAsync()
+    {
+        _kopiert = await Zwischenablage.KopierenAsync(Link);
+        _kopierenFehlgeschlagen = !_kopiert;
+        if (_kopiert)
+            Snackbar.Add("Link kopiert.", Severity.Success);
+    }
+}

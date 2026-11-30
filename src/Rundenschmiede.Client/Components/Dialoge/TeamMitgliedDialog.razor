@@ -1,0 +1,110 @@
+@* Rolle einer Person im Team hinzufügen oder ändern (Rolle, Von, Bis). *@
+@inject OrganisationApi Api
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            @if (Eintrag is null)
+            {
+                <MudSelect T="Guid" @bind-Value="_benutzerId" Label="Person" Variant="Variant.Outlined"
+                           AnchorOrigin="Origin.BottomCenter" HelperText="Nur Mitglieder der Organisation. Neue Personen zuerst einladen.">
+                    @foreach (var m in Mitglieder.OrderBy(m => m.Benutzername, StringComparer.CurrentCultureIgnoreCase))
+                    {
+                        <MudSelectItem T="Guid" Value="m.BenutzerId">@m.Benutzername</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else
+            {
+                <MudText Typo="Typo.body1"><b>@Eintrag.Benutzername</b></MudText>
+            }
+
+            <MudSelect T="TeamRolle" @bind-Value="_rolle" Label="Rolle" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter">
+                @foreach (var rolle in Enum.GetValues<TeamRolle>())
+                {
+                    <MudSelectItem T="TeamRolle" Value="rolle">@Anzeige.Rolle(rolle)</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudDatePicker @bind-Date="_von" Label="Von" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined"
+                           PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" />
+            <MudDatePicker @bind-Date="_bis" Label="Bis (optional)" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined"
+                           PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" Clearable="true"
+                           HelperText="Letzter Tag der Rolle. Leer lassen, wenn sie weiter gilt." />
+
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Eintrag is null ? "Hinzufügen" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid OrganisationId { get; set; }
+    [Parameter, EditorRequired] public Guid TeamId { get; set; }
+
+    /// <summary>Bestehende Rolle zum Ändern, null für eine neue.</summary>
+    [Parameter] public TeamMitgliedDto? Eintrag { get; set; }
+
+    /// <summary>Mitglieder der Organisation zur Auswahl (nur beim Hinzufügen).</summary>
+    [Parameter] public IReadOnlyList<MitgliedDto> Mitglieder { get; set; } = [];
+
+    private Guid _benutzerId;
+    private TeamRolle _rolle = TeamRolle.Fahrer;
+    private DateTime? _von;
+    private DateTime? _bis;
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override void OnInitialized()
+    {
+        if (Eintrag is not null)
+        {
+            _benutzerId = Eintrag.BenutzerId;
+            _rolle = Eintrag.Rolle;
+            _von = Eintrag.Von.ToDateTime(TimeOnly.MinValue);
+            _bis = Eintrag.Bis?.ToDateTime(TimeOnly.MinValue);
+        }
+        else
+        {
+            _von = DateTime.Today;
+        }
+    }
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = _benutzerId == Guid.Empty ? "Bitte eine Person wählen."
+            : _von is null ? "Bitte ein Von-Datum angeben."
+            : _bis is { } b && b.Date < _von.Value.Date ? "Das Bis-Datum darf nicht vor dem Von-Datum liegen."
+            : null;
+        if (_fehler is not null)
+            return;
+
+        var von = DateOnly.FromDateTime(_von!.Value);
+        var bis = _bis is { } bisDatum ? DateOnly.FromDateTime(bisDatum) : (DateOnly?)null;
+
+        _laeuft = true;
+        var ergebnis = Eintrag is null
+            ? await Api.TeamMitgliedAnlegenAsync(OrganisationId, TeamId, new TeamMitgliedAnlegenAnfrage(_benutzerId, _rolle, von, bis))
+            : await Api.TeamMitgliedAendernAsync(OrganisationId, TeamId, Eintrag.Id, new TeamMitgliedAendernAnfrage(_rolle, von, bis));
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+}

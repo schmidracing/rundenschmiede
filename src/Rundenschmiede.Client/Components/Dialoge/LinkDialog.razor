@@ -1,0 +1,52 @@
+@* Zeigt einen erzeugten Link (Einladung, Passwort zurücksetzen) zum Kopieren und Weitergeben. *@
+@inject Zwischenablage Zwischenablage
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@Titel</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (!string.IsNullOrEmpty(Text))
+        {
+            <MudText Typo="Typo.body2" Class="mb-3">@Text</MudText>
+        }
+        <LinkAnzeige Link="@Zwischenablage.VollstaendigeUrl(Link)" />
+        @if (GueltigBis is { } bis)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-3">Gültig bis @Anzeige.DatumZeit(bis)</MudText>
+        }
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">
+            Es gibt noch keinen E-Mail-Versand: Link bitte selbst schicken (z. B. WhatsApp).
+        </MudAlert>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="() => MudDialog.Close()">Fertig</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string Titel { get; set; } = "Link";
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Relativer Pfad aus der API, z. B. <c>/einladung/abc</c>.</summary>
+    [Parameter, EditorRequired] public string Link { get; set; } = "";
+
+    /// <summary>Ablauf (UTC), wird in Ortszeit angezeigt.</summary>
+    [Parameter] public DateTime? GueltigBis { get; set; }
+
+    /// <summary>Öffnet den Dialog und wartet, bis er geschlossen ist.</summary>
+    public static async Task ZeigenAsync(IDialogService dialoge, string titel, string? text, string link, DateTime? gueltigBis)
+    {
+        var parameter = new DialogParameters<LinkDialog>
+        {
+            { x => x.Titel, titel },
+            { x => x.Text, text },
+            { x => x.Link, link },
+            { x => x.GueltigBis, gueltigBis },
+        };
+        var dialog = await dialoge.ShowAsync<LinkDialog>(titel, parameter, DialogStandard.Optionen);
+        await dialog.Result;
+    }
+}

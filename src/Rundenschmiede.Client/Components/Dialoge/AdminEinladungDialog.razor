@@ -1,0 +1,55 @@
+@* Plattform-Admin: neue Einladung als Org-Admin, z. B. wenn der erste Link verloren ging. *@
+@inject AdminApi AdminApi
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudText Typo="Typo.body2">
+                Neue Einladung als Org-Admin für <b>@OrganisationName</b>. Ältere Einladungen bleiben gültig, bis sie ablaufen.
+            </MudText>
+            <MudTextField @bind-Value="_email" Label="E-Mail" InputType="InputType.Email" Variant="Variant.Outlined"
+                          Immediate="true" AutoFocus="true" />
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Einladung erzeugen
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid OrganisationId { get; set; }
+    [Parameter] public string OrganisationName { get; set; } = "";
+
+    private string _email = "";
+    private string? _fehler;
+    private bool _laeuft;
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = Eingabe.Email(_email);
+        if (_fehler is not null)
+            return;
+
+        _laeuft = true;
+        var ergebnis = await AdminApi.AdminEinladenAsync(OrganisationId, new AdminEinladungAnfrage(_email.Trim()));
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+}

@@ -53,7 +53,7 @@
         </MudTd>
         <MudTd DataLabel="Fahrer"><b>@context.Fahrer</b> <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true">@context.Team</MudText></MudTd>
         <MudTd DataLabel="Fahrzeug">@context.Fahrzeug</MudTd>
-        <MudTd DataLabel="Schnellste Runde" Style="text-align:right" Class="zeit"><b>@ZeitAnzeige.Runde(context.BestzeitMs)</b></MudTd>
+        <MudTd DataLabel="Schnellste Runde" Style="text-align:right" Class="zeit"><b>@Zeitformat.Formatieren(context.BestzeitMs)</b></MudTd>
         <MudTd DataLabel="Abstand" Style="text-align:right" Class="zeit">
             @if (context.AbstandMs == 0)
             {
@@ -61,12 +61,12 @@
             }
             else
             {
-                <span>@ZeitAnzeige.Abstand(context.AbstandMs)</span>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (@ZeitAnzeige.Prozent(context.AbstandProzent))</MudText>
+                <span>@Zeitformat.AbstandDeutsch(context.AbstandMs, 3)</span>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (@Zeitformat.Prozent(context.AbstandProzent * 100, deutsch: true))</MudText>
             }
         </MudTd>
-        <MudTd DataLabel="Ø beste 5" Style="text-align:right" Class="zeit">@ZeitAnzeige.Runde(context.SchnittBeste5Ms)</MudTd>
-        <MudTd DataLabel="Konstanz (σ)" Style="text-align:right" Class="zeit">@ZeitAnzeige.Runde(context.KonstanzMs) s</MudTd>
+        <MudTd DataLabel="Ø beste 5" Style="text-align:right" Class="zeit">@Zeitformat.Formatieren(context.SchnittBeste5Ms)</MudTd>
+        <MudTd DataLabel="Konstanz (σ)" Style="text-align:right" Class="zeit">@Zeitformat.Formatieren(context.KonstanzMs) s</MudTd>
         <MudTd DataLabel="Im Fenster" Style="text-align:right">
             <MudProgressLinear Value="@(context.AnteilImFenster * 100)" Color="Color.Secondary" Rounded="true" Size="Size.Medium" Class="im-fenster">
                 <MudText Typo="Typo.caption">@((context.AnteilImFenster * 100).ToString("0")) %</MudText>

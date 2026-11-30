@@ -1,5 +1,156 @@
 @page "/plattform/organisationen"
 @attribute [Authorize(Policy = AuthZustand.PlattformAdminRichtlinie)]
+@inject AdminApi AdminApi
+@inject AuthZustand AuthZustand
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
 
-<Platzhalter Titel="Organisationen" Meilenstein="Meilenstein 1 (Teil 2A)"
-             Beschreibung="Organisationen anlegen und sperren, ersten Org-Admin einladen." />
+<PageTitle>Organisationen · Rundenschmiede</PageTitle>
+
+<div class="d-flex align-center flex-wrap gap-2 mb-2">
+    <MudText Typo="Typo.h4" Class="flex-grow-1">Organisationen</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" OnClick="AnlegenAsync">
+        Neue Organisation
+    </MudButton>
+</div>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Als Plattform-Admin siehst du nur Name, Status und Mitgliederzahl, keine Inhalte der Organisationen.
+</MudText>
+
+@if (_laden)
+{
+    <Laden />
+}
+else if (_fehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+    <MudButton Variant="Variant.Outlined" OnClick="LadenAsync">Erneut versuchen</MudButton>
+}
+else if (_organisationen.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">Es gibt noch keine Organisation. Lege die erste an.</MudAlert>
+}
+else
+{
+    <MudTable Items="_organisationen" Breakpoint="Breakpoint.Sm" Hover="true" Outlined="true" Elevation="0" Dense="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh Style="text-align:right">Mitglieder</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh Style="text-align:right">Aktionen</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name"><b>@context.Name</b></MudTd>
+            <MudTd DataLabel="Mitglieder" Style="text-align:right">@context.AnzahlMitglieder</MudTd>
+            <MudTd DataLabel="Status">
+                @if (context.Gesperrt)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.Lock">Gesperrt</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Aktiv</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Aktionen" Style="text-align:right">
+                <div class="d-inline-flex gap-1">
+                    <MudTooltip Text="Neue Admin-Einladung">
+                        <MudIconButton Icon="@Icons.Material.Filled.PersonAdd"
+                                       OnClick="() => AdminEinladenAsync(context)" aria-label="Neue Admin-Einladung" />
+                    </MudTooltip>
+                    @if (context.Gesperrt)
+                    {
+                        <MudTooltip Text="Entsperren">
+                            <MudIconButton Icon="@Icons.Material.Filled.LockOpen" Color="Color.Success"
+                                           OnClick="() => SperreAendernAsync(context, false)" aria-label="Entsperren" />
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <MudTooltip Text="Sperren">
+                            <MudIconButton Icon="@Icons.Material.Filled.Lock" Color="Color.Error"
+                                           OnClick="() => SperreAendernAsync(context, true)" aria-label="Sperren" />
+                        </MudTooltip>
+                    }
+                </div>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<AdminOrganisationDto> _organisationen = [];
+    private bool _laden = true;
+    private string? _fehler;
+
+    protected override Task OnInitializedAsync() => LadenAsync();
+
+    private async Task LadenAsync()
+    {
+        _laden = true;
+        _fehler = null;
+        var ergebnis = await AdminApi.OrganisationenAsync();
+        _organisationen = ergebnis.Wert ?? [];
+        _fehler = ergebnis.Fehler;
+        _laden = false;
+    }
+
+    private async Task AnlegenAsync()
+    {
+        var dialog = await Dialoge.ShowAsync<OrganisationAnlegenDialog>("Neue Organisation", DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<OrganisationAngelegtDto>(dialog) is not { } angelegt)
+            return;
+
+        _organisationen = _organisationen.Append(angelegt.Organisation)
+            .OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        StateHasChanged();
+
+        await LinkDialog.ZeigenAsync(Dialoge, "Organisation angelegt",
+            $"„{angelegt.Organisation.Name}“ ist angelegt. Schicke diesen Einladungslink an {angelegt.Einladung.Email}. " +
+            "Wer ihn öffnet, wird Org-Admin der Organisation.",
+            angelegt.Einladung.Link, angelegt.Einladung.Ablauf);
+    }
+
+    private async Task AdminEinladenAsync(AdminOrganisationDto org)
+    {
+        var parameter = new DialogParameters<AdminEinladungDialog>
+        {
+            { x => x.OrganisationId, org.Id },
+            { x => x.OrganisationName, org.Name },
+        };
+        var dialog = await Dialoge.ShowAsync<AdminEinladungDialog>("Neue Admin-Einladung", parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<AdminEinladungDto>(dialog) is not { } einladung)
+            return;
+
+        await LinkDialog.ZeigenAsync(Dialoge, "Einladung erzeugt",
+            $"Schicke diesen Link an {einladung.Email}. Wer ihn öffnet, wird Org-Admin von „{org.Name}“.",
+            einladung.Link, einladung.Ablauf);
+    }
+
+    private async Task SperreAendernAsync(AdminOrganisationDto org, bool sperren)
+    {
+        var bestaetigt = sperren
+            ? await DialogStandard.BestaetigenAsync(Dialoge, "Organisation sperren?",
+                $"Die Mitglieder von „{org.Name}“ haben danach keinen Zugriff mehr auf die Daten der Organisation. " +
+                "Die Daten bleiben erhalten, du kannst die Sperre jederzeit aufheben.", "Sperren")
+            : await DialogStandard.BestaetigenAsync(Dialoge, "Organisation entsperren?",
+                $"Die Mitglieder von „{org.Name}“ haben danach wieder Zugriff.", "Entsperren");
+        if (!bestaetigt)
+            return;
+
+        var ergebnis = sperren ? await AdminApi.SperrenAsync(org.Id) : await AdminApi.EntsperrenAsync(org.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+
+        var index = _organisationen.FindIndex(o => o.Id == org.Id);
+        if (index >= 0)
+            _organisationen[index] = ergebnis.Wert!;
+        Snackbar.Add(sperren ? $"„{org.Name}“ ist gesperrt." : $"„{org.Name}“ ist entsperrt.", Severity.Success);
+
+        // Ist der Plattform-Admin selbst Mitglied, ändert sich seine Organisations-Auswahl
+        await AuthZustand.NeuLadenAsync();
+    }
+}

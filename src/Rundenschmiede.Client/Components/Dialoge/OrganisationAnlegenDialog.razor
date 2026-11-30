@@ -1,0 +1,53 @@
+@* Plattform-Admin: neue Organisation mit Einladung für den ersten Org-Admin. *@
+@inject AdminApi AdminApi
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_name" Label="Name der Organisation" Variant="Variant.Outlined" Immediate="true"
+                          MaxLength="100" AutoFocus="true" />
+            <MudTextField @bind-Value="_email" Label="E-Mail des ersten Org-Admins" InputType="InputType.Email"
+                          Variant="Variant.Outlined" Immediate="true"
+                          HelperText="Die Person bekommt eine Einladung als Org-Admin." />
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Anlegen
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private string _name = "";
+    private string _email = "";
+    private string? _fehler;
+    private bool _laeuft;
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = Eingabe.Pflicht(_name, "Bitte einen Namen angeben.") ?? Eingabe.Email(_email);
+        if (_fehler is not null)
+            return;
+
+        _laeuft = true;
+        var ergebnis = await AdminApi.OrganisationAnlegenAsync(new OrganisationAnlegenAnfrage(_name.Trim(), _email.Trim()));
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+}

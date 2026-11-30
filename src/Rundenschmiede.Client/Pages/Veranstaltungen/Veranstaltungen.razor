@@ -35,7 +35,7 @@
         <MudTd DataLabel="Fahrzeug">@FahrzeugText(context.Fahrzeugtyp)</MudTd>
         <MudTd DataLabel="Sessions" Style="text-align:right">@context.AnzahlSessions</MudTd>
         <MudTd DataLabel="Meine Bestzeit" Style="text-align:right" Class="zeit">
-            @(context.MeineBestzeitMs is { } best ? ZeitAnzeige.Runde(best) : "–")
+            @(context.MeineBestzeitMs is { } best ? Zeitformat.Formatieren(best) : "–")
         </MudTd>
     </RowTemplate>
     <NoRecordsContent>

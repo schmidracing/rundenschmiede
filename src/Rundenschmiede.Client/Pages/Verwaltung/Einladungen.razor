@@ -1,6 +1,219 @@
 @page "/verwaltung/einladungen"
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject OrganisationApi Api
+@inject Zwischenablage Zwischenablage
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
+
+<PageTitle>Einladungen · Rundenschmiede</PageTitle>
 
 <NurOrgAdmin>
-    <Platzhalter Titel="Einladungen" Meilenstein="Meilenstein 1 (Teil 2A)"
-                 Beschreibung="Mitglieder per E-Mail einladen. Den Einladungslink zeigt die App an, du verschickst ihn selbst." />
+    <div class="d-flex align-center flex-wrap gap-2 mb-2">
+        <MudText Typo="Typo.h4" Class="flex-grow-1">Einladungen</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add"
+                   Disabled="_laden" OnClick="AnlegenAsync">Neue Einladung</MudButton>
+    </div>
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+        Es gibt noch keinen E-Mail-Versand: Link bitte selbst schicken (z. B. WhatsApp).
+        Einladungen gelten 14 Tage und nur einmal. Widerrufene Einladungen verschwinden aus der Liste.
+    </MudAlert>
+
+    @if (_laden)
+    {
+        <Laden />
+    }
+    else if (_fehler is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+        <MudButton Variant="Variant.Outlined" OnClick="LadenAsync">Erneut versuchen</MudButton>
+    }
+    else if (_einladungen.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Noch keine Einladungen.</MudText>
+    }
+    else
+    {
+        <MudTable Items="_einladungen" Breakpoint="Breakpoint.Sm" Hover="true" Outlined="true" Elevation="0" Dense="true">
+            <HeaderContent>
+                <MudTh>E-Mail</MudTh>
+                <MudTh>Zugang</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Ablauf</MudTh>
+                <MudTh Style="text-align:right">Aktionen</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="E-Mail" Class="text-break"><b>@context.Email</b></MudTd>
+                <MudTd DataLabel="Zugang">
+                    @if (context.IstOrgAdmin)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Secondary">Org-Admin</MudChip>
+                    }
+                    @if (context.Rolle is { } rolle)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                            @(context.TeamName ?? "Team gelöscht") · @Anzeige.Rolle(rolle)
+                        </MudChip>
+                    }
+                    @if (!context.IstOrgAdmin && context.Rolle is null)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Inline="true">Mitglied</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Status">
+                    <MudChip T="string" Size="Size.Small" Color="@StatusFarbe(context.Status)"
+                             Variant="@(context.Status == EinladungStatus.Offen ? Variant.Filled : Variant.Outlined)">
+                        @Anzeige.Status(context.Status)
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Ablauf">
+                    @if (context is { Status: EinladungStatus.Angenommen, AngenommenAm: { } am })
+                    {
+                        <span>angenommen @Anzeige.DatumZeit(am)</span>
+                    }
+                    else
+                    {
+                        <span class="@(context.Status == EinladungStatus.Abgelaufen ? "mud-text-secondary" : "")">@Anzeige.DatumZeit(context.Ablauf)</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Aktionen" Style="text-align:right">
+                    @if (context is { Status: EinladungStatus.Offen, Link: { } link })
+                    {
+                        <div class="d-inline-flex gap-1">
+                            <MudTooltip Text="Link kopieren">
+                                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Color="Color.Secondary"
+                                               OnClick="() => KopierenAsync(context, link)" aria-label="Link kopieren" />
+                            </MudTooltip>
+                            <MudTooltip Text="Link anzeigen">
+                                <MudIconButton Icon="@Icons.Material.Filled.Link"
+                                               OnClick="() => LinkZeigenAsync(context, link)" aria-label="Link anzeigen" />
+                            </MudTooltip>
+                            <MudTooltip Text="Widerrufen">
+                                <MudIconButton Icon="@Icons.Material.Filled.Block" Color="Color.Error"
+                                               OnClick="() => WiderrufenAsync(context)" aria-label="Einladung widerrufen" />
+                            </MudTooltip>
+                        </div>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
 </NurOrgAdmin>
+
+@code {
+    private List<EinladungDto> _einladungen = [];
+    private List<TeamDto> _teams = [];
+    private bool _laden = true;
+    private string? _fehler;
+    private int _ladeNr;
+
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        await LadenAsync();
+    }
+
+    private async void BeiOrgWechsel()
+    {
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                await LadenAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception)
+        {
+            // Seite wurde inzwischen verlassen
+        }
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    private async Task LadenAsync()
+    {
+        var nr = ++_ladeNr;
+        if (OrgAuswahl.AktuelleId is not { } orgId || !OrgAuswahl.IstOrgAdmin)
+        {
+            _laden = false;
+            return;
+        }
+
+        _laden = true;
+        _fehler = null;
+        var einladungenAufgabe = Api.EinladungenAsync(orgId);
+        var teamsAufgabe = Api.TeamsAsync(orgId);
+        var einladungen = await einladungenAufgabe;
+        var teams = await teamsAufgabe;
+        if (nr != _ladeNr)
+            return; // inzwischen andere Organisation gewählt
+
+        _einladungen = Sortiert(einladungen.Wert ?? []);
+        _teams = teams.Wert ?? [];
+        _fehler = einladungen.Fehler ?? teams.Fehler;
+        _laden = false;
+    }
+
+    /// <summary>Offene zuerst, dann angenommene, dann abgelaufene; jeweils neueste zuerst.</summary>
+    private static List<EinladungDto> Sortiert(IEnumerable<EinladungDto> liste) =>
+        liste.OrderBy(e => e.Status).ThenByDescending(e => e.Ablauf).ToList();
+
+    private static Color StatusFarbe(EinladungStatus status) => status switch
+    {
+        EinladungStatus.Offen => Color.Info,
+        EinladungStatus.Angenommen => Color.Success,
+        _ => Color.Default
+    };
+
+    private async Task AnlegenAsync()
+    {
+        var parameter = new DialogParameters<EinladungAnlegenDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.Teams, _teams },
+        };
+        var dialog = await Dialoge.ShowAsync<EinladungAnlegenDialog>("Neue Einladung", parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<EinladungDto>(dialog) is not { } einladung)
+            return;
+
+        _einladungen = Sortiert(_einladungen.Prepend(einladung));
+        StateHasChanged();
+
+        if (einladung.Link is { } link)
+            await LinkDialog.ZeigenAsync(Dialoge, "Einladung erzeugt",
+                $"Schicke diesen Link an {einladung.Email}. Damit legt die Person ihr Konto an oder bestätigt mit ihrem Passwort.",
+                link, einladung.Ablauf);
+    }
+
+    private async Task KopierenAsync(EinladungDto einladung, string link)
+    {
+        if (await Zwischenablage.KopierenAsync(Zwischenablage.VollstaendigeUrl(link)))
+            Snackbar.Add($"Link für {einladung.Email} kopiert.", Severity.Success);
+        else
+            await LinkZeigenAsync(einladung, link); // Fallback: Link zum Markieren anzeigen
+    }
+
+    private Task LinkZeigenAsync(EinladungDto einladung, string link) =>
+        LinkDialog.ZeigenAsync(Dialoge, "Einladungslink", $"Einladung für {einladung.Email}.", link, einladung.Ablauf);
+
+    private async Task WiderrufenAsync(EinladungDto einladung)
+    {
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Einladung widerrufen?",
+                $"Der Link für {einladung.Email} funktioniert danach nicht mehr.", "Widerrufen"))
+            return;
+
+        var ergebnis = await Api.EinladungWiderrufenAsync(OrgId, einladung.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+
+        _einladungen = _einladungen.Where(e => e.Id != einladung.Id).ToList();
+        Snackbar.Add($"Einladung für {einladung.Email} widerrufen.", Severity.Success);
+    }
+}

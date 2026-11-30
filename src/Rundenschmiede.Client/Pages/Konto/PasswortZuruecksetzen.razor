@@ -1,7 +1,86 @@
 @page "/passwort-zuruecksetzen"
 @attribute [AllowAnonymous]
 @layout LeerLayout
+@using System.ComponentModel.DataAnnotations
+@inject AuthApi AuthApi
 
-<Platzhalter Titel="Passwort zurücksetzen" Meilenstein="einem späteren Teil"
-             Beschreibung="Bis dahin setzt dein Admin das Passwort zurück." />
-<MudButton Href="login" Variant="Variant.Text" Color="Color.Secondary" Class="mt-4">Zur Anmeldung</MudButton>
+<PageTitle>Passwort zurücksetzen · Rundenschmiede</PageTitle>
+
+<MudPaper Class="pa-6" Elevation="2">
+    <MudText Typo="Typo.h5" Class="mb-1">Neues Passwort</MudText>
+
+    @if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Token))
+    {
+        <MudAlert Severity="Severity.Warning" Class="my-4">
+            Dieser Link ist unvollständig oder ungültig. Bitte deinen Admin um einen neuen Link.
+        </MudAlert>
+        <MudButton Href="login" Variant="Variant.Filled" Color="Color.Secondary" FullWidth="true">Zur Anmeldung</MudButton>
+    }
+    else if (_fertig)
+    {
+        <MudAlert Severity="Severity.Success" Class="my-4">
+            Dein Passwort ist geändert. Du kannst dich jetzt mit dem neuen Passwort anmelden.
+        </MudAlert>
+        <MudButton Href="login" Variant="Variant.Filled" Color="Color.Secondary" FullWidth="true">Zur Anmeldung</MudButton>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">Konto: @Email</MudText>
+
+        <EditForm Model="_modell" OnValidSubmit="SpeichernAsync">
+            <DataAnnotationsValidator />
+            <MudStack Spacing="3">
+                @* Für Passwort-Manager: zugehöriges Konto *@
+                <input type="text" name="username" value="@Email" autocomplete="username" hidden readonly />
+                <MudTextField @bind-Value="_modell.Passwort" For="() => _modell.Passwort" Label="Neues Passwort"
+                              HelperText="Mindestens 8 Zeichen." InputType="InputType.Password" Variant="Variant.Outlined"
+                              autocomplete="new-password" Immediate="true" />
+                <MudTextField @bind-Value="_modell.Wiederholung" For="() => _modell.Wiederholung" Label="Passwort wiederholen"
+                              InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="new-password" Immediate="true" />
+                <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Passwort speichern" />
+            </MudStack>
+        </EditForm>
+
+        @if (_fehler is not null)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-4">
+                Ist der Link abgelaufen oder schon benutzt, bitte deinen Admin um einen neuen.
+            </MudText>
+        }
+        <MudButton Href="login" Variant="Variant.Text" Color="Color.Secondary" Class="mt-2">Zur Anmeldung</MudButton>
+    }
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery(Name = "email")] public string? Email { get; set; }
+    [SupplyParameterFromQuery(Name = "token")] public string? Token { get; set; }
+
+    private readonly PasswortModell _modell = new();
+    private string? _fehler;
+    private bool _laeuft;
+    private bool _fertig;
+
+    private async Task SpeichernAsync()
+    {
+        _laeuft = true;
+        _fehler = null;
+        var ergebnis = await AuthApi.PasswortZuruecksetzenAsync(new PasswortZuruecksetzenAnfrage(Email!, Token!, _modell.Passwort));
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            _fertig = true;
+        else
+            _fehler = ergebnis.Fehler;
+    }
+
+    private sealed class PasswortModell
+    {
+        [Required(ErrorMessage = "Bitte ein neues Passwort eingeben.")]
+        [MinLength(8, ErrorMessage = "Das Passwort braucht mindestens 8 Zeichen.")]
+        public string Passwort { get; set; } = "";
+
+        [Required(ErrorMessage = "Bitte Passwort wiederholen.")]
+        [Compare(nameof(Passwort), ErrorMessage = "Die Passwörter stimmen nicht überein.")]
+        public string Wiederholung { get; set; } = "";
+    }
+}

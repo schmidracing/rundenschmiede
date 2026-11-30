@@ -32,7 +32,7 @@
                             </div>
                             @if (v.MeineBestzeitMs is { } best)
                             {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="zeit">@ZeitAnzeige.Runde(best)</MudChip>
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="zeit">@Zeitformat.Formatieren(best)</MudChip>
                             }
                         </div>
                     </MudListItem>
@@ -63,7 +63,7 @@
                                 <MudText Typo="Typo.body2">@b.Strecke</MudText>
                                 <MudText Typo="Typo.caption" Color="Color.Secondary">@b.Fahrzeug · @b.Datum.ToString("dd.MM.yyyy") · @b.Quelle</MudText>
                             </td>
-                            <td class="text-right zeit"><b>@ZeitAnzeige.Runde(b.ZeitMs)</b></td>
+                            <td class="text-right zeit"><b>@Zeitformat.Formatieren(b.ZeitMs)</b></td>
                         </tr>
                     }
                 </tbody>

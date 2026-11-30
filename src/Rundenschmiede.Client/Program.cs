@@ -26,6 +26,9 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 
 // API-Dienste
 builder.Services.AddScoped<AuthApi>();
+builder.Services.AddScoped<AdminApi>();
+builder.Services.AddScoped<OrganisationApi>();
+builder.Services.AddScoped<Zwischenablage>();
 
 // Zustand der Oberfläche
 builder.Services.AddScoped<LokalerSpeicher>();

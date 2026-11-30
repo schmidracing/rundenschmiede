@@ -21,7 +21,7 @@
     <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined">Luft @_session.LuftTemperatur °C</MudChip>
     <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined">Asphalt @_session.AsphaltTemperatur °C</MudChip>
     <MudChip T="string" Icon="@Icons.Material.Filled.Timer" Color="Color.Secondary" Variant="Variant.Outlined">
-        Feld-Bestzeit <span class="zeit ml-1">@ZeitAnzeige.Runde(_session.FeldBestzeitMs)</span>
+        Feld-Bestzeit <span class="zeit ml-1">@Zeitformat.Formatieren(_session.FeldBestzeitMs)</span>
     </MudChip>
 </div>
 @if (!string.IsNullOrEmpty(_session.Notizen))
@@ -51,7 +51,7 @@
                             </div>
                             <MudText Typo="Typo.body2">
                                 Beste Runde:
-                                <span class="zeit"><b>@(stintRunden.Count > 0 ? ZeitAnzeige.Runde(stintRunden.Min(r => r.ZeitMs)) : "–")</b></span>
+                                <span class="zeit"><b>@(stintRunden.Count > 0 ? Zeitformat.Formatieren(stintRunden.Min(r => r.ZeitMs)) : "–")</b></span>
                             </MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">
                                 <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" Class="mr-1" style="vertical-align:middle" />@stint.SetupHinweis
@@ -88,9 +88,9 @@
                                 {
                                     <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Secondary" Class="mr-1" style="vertical-align:middle" />
                                 }
-                                @ZeitAnzeige.Runde(runde.ZeitMs)
+                                @Zeitformat.Formatieren(runde.ZeitMs)
                             </td>
-                            <td class="text-right zeit">@(runde.Gueltig ? ZeitAnzeige.Abstand(runde.ZeitMs - bestzeit) : "")</td>
+                            <td class="text-right zeit">@(runde.Gueltig ? Zeitformat.AbstandDeutsch(runde.ZeitMs - bestzeit, 3) : "")</td>
                             <td>
                                 @if (runde.Gueltig)
                                 {

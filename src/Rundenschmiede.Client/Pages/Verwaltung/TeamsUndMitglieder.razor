@@ -1,6 +1,397 @@
 @page "/verwaltung/teams"
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject OrganisationApi Api
+@inject AktuellerBenutzer Benutzer
+@inject AuthZustand AuthZustand
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
+
+<PageTitle>Teams &amp; Mitglieder · Rundenschmiede</PageTitle>
 
 <NurOrgAdmin>
-    <Platzhalter Titel="Teams & Mitglieder" Meilenstein="Meilenstein 1 (Teil 2A)"
-                 Beschreibung="Teams anlegen, Mitglieder und Rollen mit seit/bis verwalten, Teamleiter ernennen." />
+    <MudText Typo="Typo.h4" Class="mb-4">Teams &amp; Mitglieder</MudText>
+
+    @if (_laden)
+    {
+        <Laden />
+    }
+    else if (_fehler is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+        <MudButton Variant="Variant.Outlined" OnClick="() => LadenAsync()">Erneut versuchen</MudButton>
+    }
+    else
+    {
+        <MudTabs Elevation="0" Rounded="true" TabPanelsClass="pt-4" @bind-ActivePanelIndex="_tab">
+            <MudTabPanel Text="@($"Teams ({_teams.Count})")" Icon="@Icons.Material.Filled.Groups">
+                <div class="d-flex justify-end mb-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="() => TeamBearbeitenAsync(null)">Neues Team</MudButton>
+                </div>
+
+                @if (_teams.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Info">Noch keine Teams. Lege das erste Team an.</MudAlert>
+                }
+
+                @foreach (var team in _teams)
+                {
+                    var mitglieder = _teamMitglieder.GetValueOrDefault(team.Id) ?? [];
+                    <MudPaper Outlined="true" Class="pa-3 mb-3 team-karte" Style="@($"border-left-color:{team.Farbe ?? "transparent"}")">
+                        <div class="d-flex align-center gap-2">
+                            <span class="farbe-punkt" style="background-color:@(team.Farbe ?? "transparent")"></span>
+                            <MudText Typo="Typo.h6" Class="flex-grow-1 text-truncate">@team.Name</MudText>
+                            <MudTooltip Text="Team bearbeiten">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => TeamBearbeitenAsync(team)" aria-label="Team bearbeiten" />
+                            </MudTooltip>
+                            <MudTooltip Text="Team löschen">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => TeamLoeschenAsync(team)" aria-label="Team löschen" />
+                            </MudTooltip>
+                        </div>
+
+                        @if (mitglieder.Count == 0)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-2">Noch keine Mitglieder in diesem Team.</MudText>
+                        }
+                        @foreach (var m in mitglieder)
+                        {
+                            <div class="d-flex align-center flex-wrap gap-2 py-1 team-mitglied @(Abgelaufen(m.Bis) ? "rolle-abgelaufen" : "")">
+                                <MudText Typo="Typo.body1" Class="mr-2"><b>@m.Benutzername</b></MudText>
+                                <MudChip T="string" Size="Size.Small" Color="@RollenFarbe(m.Rolle, m.Bis)">@Anzeige.Rolle(m.Rolle)</MudChip>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1">
+                                    @Anzeige.Zeitraum(m.Von, m.Bis)
+                                    @if (Abgelaufen(m.Bis)) { <span> · abgelaufen</span> }
+                                    else if (m.Von > Anzeige.Heute) { <span> · beginnt später</span> }
+                                </MudText>
+                                <div class="d-flex">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                                                   OnClick="() => TeamMitgliedBearbeitenAsync(team, m)" aria-label="Rolle ändern" />
+                                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error"
+                                                   OnClick="() => TeamMitgliedEntfernenAsync(team, m)" aria-label="Rolle entfernen" />
+                                </div>
+                            </div>
+                        }
+                        <MudButton Variant="Variant.Text" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PersonAdd" Class="mt-1"
+                                   OnClick="() => TeamMitgliedBearbeitenAsync(team, null)">Mitglied hinzufügen</MudButton>
+                    </MudPaper>
+                }
+            </MudTabPanel>
+
+            <MudTabPanel Text="@($"Mitglieder ({_mitglieder.Count})")" Icon="@Icons.Material.Filled.Person">
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                    Neue Personen kommen über <MudLink Href="verwaltung/einladungen" Color="Color.Secondary">Einladungen</MudLink> dazu.
+                </MudText>
+                <MudTable Items="_mitglieder" Breakpoint="Breakpoint.Sm" Hover="true" Outlined="true" Elevation="0" Dense="true">
+                    <HeaderContent>
+                        <MudTh>Benutzername</MudTh>
+                        <MudTh>E-Mail</MudTh>
+                        <MudTh>Teams</MudTh>
+                        <MudTh>Org-Admin</MudTh>
+                        <MudTh Style="text-align:right">Aktionen</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Benutzername">
+                            <b>@context.Benutzername</b>
+                            @if (IstIch(context.BenutzerId))
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (du)</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="E-Mail" Class="text-break">@(context.Email ?? "–")</MudTd>
+                        <MudTd DataLabel="Teams">
+                            @if (context.TeamRollen.Count == 0)
+                            {
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Inline="true">–</MudText>
+                            }
+                            @foreach (var r in context.TeamRollen)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@RollenFarbe(r.Rolle, r.Bis)"
+                                         Class="@(Abgelaufen(r.Bis) ? "rolle-abgelaufen" : "")"
+                                         title="@Anzeige.Zeitraum(r.Von, r.Bis)">
+                                    @r.TeamName · @Anzeige.Rolle(r.Rolle)
+                                </MudChip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Org-Admin">
+                            <MudSwitch T="bool" Value="context.IstOrgAdmin" Color="Color.Secondary"
+                                       ValueChanged="v => OrgAdminSetzenAsync(context, v)"
+                                       AriaLabel="@($"Org-Admin {context.Benutzername}")" />
+                        </MudTd>
+                        <MudTd DataLabel="Aktionen" Style="text-align:right">
+                            <div class="d-inline-flex gap-1">
+                                <MudTooltip Text="Passwort-Link erzeugen">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Key" OnClick="() => PasswortLinkAsync(context)"
+                                                   aria-label="Passwort-Link erzeugen" />
+                                </MudTooltip>
+                                <MudTooltip Text="Aus Organisation entfernen">
+                                    <MudIconButton Icon="@Icons.Material.Filled.PersonRemove" Color="Color.Error"
+                                                   OnClick="() => MitgliedEntfernenAsync(context)" aria-label="Aus Organisation entfernen" />
+                                </MudTooltip>
+                            </div>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudTabPanel>
+        </MudTabs>
+    }
 </NurOrgAdmin>
+
+@code {
+    private List<TeamDto> _teams = [];
+    private Dictionary<Guid, List<TeamMitgliedDto>> _teamMitglieder = [];
+    private List<MitgliedDto> _mitglieder = [];
+    private bool _laden = true;
+    private string? _fehler;
+    private int _tab;
+    private int _ladeNr;
+
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        await LadenAsync();
+    }
+
+    private async void BeiOrgWechsel()
+    {
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                await LadenAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception)
+        {
+            // Seite wurde inzwischen verlassen
+        }
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    /// <param name="mitSpinner">false: im Hintergrund neu laden (nach Änderungen), Liste bleibt stehen.</param>
+    private async Task LadenAsync(bool mitSpinner = true)
+    {
+        var nr = ++_ladeNr;
+        if (OrgAuswahl.AktuelleId is not { } orgId || !OrgAuswahl.IstOrgAdmin)
+        {
+            _laden = false;
+            return;
+        }
+
+        if (mitSpinner)
+            _laden = true;
+        _fehler = null;
+
+        var teamsAufgabe = Api.TeamsAsync(orgId);
+        var mitgliederAufgabe = Api.MitgliederAsync(orgId);
+        var teams = await teamsAufgabe;
+        var mitglieder = await mitgliederAufgabe;
+
+        var fehler = teams.Fehler ?? mitglieder.Fehler;
+        var teamMitglieder = new Dictionary<Guid, List<TeamMitgliedDto>>();
+        if (fehler is null)
+        {
+            var aufgaben = teams.Wert!.Select(async t => (t.Id, Ergebnis: await Api.TeamMitgliederAsync(orgId, t.Id))).ToList();
+            foreach (var (teamId, ergebnis) in await Task.WhenAll(aufgaben))
+            {
+                fehler ??= ergebnis.Fehler;
+                teamMitglieder[teamId] = Sortiert(ergebnis.Wert ?? []);
+            }
+        }
+
+        if (nr != _ladeNr)
+            return; // inzwischen andere Organisation gewählt
+
+        _fehler = fehler;
+        _teams = teams.Wert ?? [];
+        _mitglieder = mitglieder.Wert ?? [];
+        _teamMitglieder = teamMitglieder;
+        _laden = false;
+    }
+
+    /// <summary>Gültige Rollen zuerst, abgelaufene am Ende.</summary>
+    private static List<TeamMitgliedDto> Sortiert(IEnumerable<TeamMitgliedDto> liste) =>
+        liste.OrderBy(m => Abgelaufen(m.Bis))
+            .ThenBy(m => m.Rolle)
+            .ThenBy(m => m.Benutzername, StringComparer.CurrentCultureIgnoreCase)
+            .ThenByDescending(m => m.Von)
+            .ToList();
+
+    private static bool Abgelaufen(DateOnly? bis) => bis is { } b && b < Anzeige.Heute;
+
+    private static Color RollenFarbe(TeamRolle rolle, DateOnly? bis) =>
+        Abgelaufen(bis) ? Color.Default
+        : rolle switch
+        {
+            TeamRolle.Teamleiter => Color.Secondary,
+            TeamRolle.Mechaniker => Color.Info,
+            _ => Color.Default
+        };
+
+    private bool IstIch(Guid benutzerId) => Benutzer.Daten?.Id == benutzerId;
+
+    /// <summary>Hat sich etwas an den eigenen Rechten geändert, Benutzer neu laden (Navigation, Org-Admin).</summary>
+    private async Task EigeneRechteNeuLadenAsync(Guid benutzerId)
+    {
+        if (IstIch(benutzerId))
+            await AuthZustand.NeuLadenAsync();
+    }
+
+    // ---------- Teams ----------
+
+    private async Task TeamBearbeitenAsync(TeamDto? team)
+    {
+        var parameter = new DialogParameters<TeamDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.Team, team },
+        };
+        var dialog = await Dialoge.ShowAsync<TeamDialog>(team is null ? "Neues Team" : "Team bearbeiten", parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<TeamDto>(dialog) is not { } gespeichert)
+            return;
+
+        Snackbar.Add(team is null ? $"Team „{gespeichert.Name}“ angelegt." : $"Team „{gespeichert.Name}“ gespeichert.", Severity.Success);
+        await LadenAsync(mitSpinner: false);
+        // Teamname steht auch in den Rollen des eigenen Benutzers
+        if (team is not null && Benutzer.TeamRollen.Any(r => r.TeamId == team.Id))
+            await AuthZustand.NeuLadenAsync();
+    }
+
+    private async Task TeamLoeschenAsync(TeamDto team)
+    {
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Team löschen?",
+                $"„{team.Name}“ wird gelöscht, alle Rollen in diesem Team fallen weg. " +
+                "Teams mit Veranstaltungen können nicht gelöscht werden.", "Löschen"))
+            return;
+
+        var ergebnis = await Api.TeamLoeschenAsync(OrgId, team.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            var meldung = ergebnis.Status == System.Net.HttpStatusCode.Conflict
+                ? $"„{team.Name}“ hat noch Veranstaltungen und kann deshalb nicht gelöscht werden. Benenne das Team stattdessen um."
+                : ergebnis.Fehler!;
+            Snackbar.Add(meldung, Severity.Warning);
+            return;
+        }
+
+        Snackbar.Add($"Team „{team.Name}“ gelöscht.", Severity.Success);
+        var warMeinTeam = Benutzer.TeamRollen.Any(r => r.TeamId == team.Id);
+        await LadenAsync(mitSpinner: false);
+        if (warMeinTeam)
+            await AuthZustand.NeuLadenAsync();
+    }
+
+    // ---------- Team-Mitglieder ----------
+
+    private async Task TeamMitgliedBearbeitenAsync(TeamDto team, TeamMitgliedDto? eintrag)
+    {
+        if (eintrag is null && _mitglieder.Count == 0)
+        {
+            Snackbar.Add("Die Organisation hat noch keine Mitglieder. Lade zuerst jemanden ein.", Severity.Info);
+            return;
+        }
+
+        var parameter = new DialogParameters<TeamMitgliedDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.TeamId, team.Id },
+            { x => x.Eintrag, eintrag },
+            { x => x.Mitglieder, _mitglieder },
+        };
+        var titel = eintrag is null ? $"Mitglied zu „{team.Name}“ hinzufügen" : "Rolle ändern";
+        var dialog = await Dialoge.ShowAsync<TeamMitgliedDialog>(titel, parameter, DialogStandard.Optionen);
+        if (await DialogStandard.ErgebnisAsync<TeamMitgliedDto>(dialog) is not { } gespeichert)
+            return;
+
+        Snackbar.Add(eintrag is null ? $"{gespeichert.Benutzername} ist jetzt {Anzeige.Rolle(gespeichert.Rolle)} in „{team.Name}“."
+            : "Rolle gespeichert.", Severity.Success);
+        await LadenAsync(mitSpinner: false);
+        await EigeneRechteNeuLadenAsync(gespeichert.BenutzerId);
+    }
+
+    private async Task TeamMitgliedEntfernenAsync(TeamDto team, TeamMitgliedDto eintrag)
+    {
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Rolle entfernen?",
+                $"{eintrag.Benutzername} verliert die Rolle {Anzeige.Rolle(eintrag.Rolle)} in „{team.Name}“. " +
+                "Soll die Rolle nur enden, trage stattdessen ein Bis-Datum ein.", "Entfernen"))
+            return;
+
+        var ergebnis = await Api.TeamMitgliedEntfernenAsync(OrgId, team.Id, eintrag.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+
+        Snackbar.Add("Rolle entfernt.", Severity.Success);
+        await LadenAsync(mitSpinner: false);
+        await EigeneRechteNeuLadenAsync(eintrag.BenutzerId);
+    }
+
+    // ---------- Mitglieder der Organisation ----------
+
+    private async Task OrgAdminSetzenAsync(MitgliedDto mitglied, bool istOrgAdmin)
+    {
+        if (!istOrgAdmin && IstIch(mitglied.BenutzerId)
+            && !await DialogStandard.BestaetigenAsync(Dialoge, "Eigene Admin-Rechte abgeben?",
+                "Du kannst danach Teams, Mitglieder und Einladungen dieser Organisation nicht mehr verwalten.", "Abgeben"))
+            return;
+
+        var ergebnis = await Api.OrgAdminSetzenAsync(OrgId, mitglied.BenutzerId, istOrgAdmin);
+        if (!ergebnis.Erfolgreich)
+        {
+            // 409: letzter Org-Admin, die Meldung vom Server erklärt es
+            Snackbar.Add(ergebnis.Fehler!, ergebnis.Status == System.Net.HttpStatusCode.Conflict ? Severity.Warning : Severity.Error);
+            return;
+        }
+
+        var index = _mitglieder.FindIndex(m => m.BenutzerId == mitglied.BenutzerId);
+        if (index >= 0)
+            _mitglieder[index] = ergebnis.Wert!;
+        Snackbar.Add(istOrgAdmin ? $"{mitglied.Benutzername} ist jetzt Org-Admin." : $"{mitglied.Benutzername} ist kein Org-Admin mehr.",
+            Severity.Success);
+        await EigeneRechteNeuLadenAsync(mitglied.BenutzerId);
+    }
+
+    private async Task MitgliedEntfernenAsync(MitgliedDto mitglied)
+    {
+        var ich = IstIch(mitglied.BenutzerId);
+        var text = (ich ? "Du entfernst dich selbst aus der Organisation und hast danach keinen Zugriff mehr. "
+                        : $"{mitglied.Benutzername} hat danach keinen Zugriff mehr auf die Organisation. ")
+                   + "Alle Team-Rollen in dieser Organisation werden mit entfernt. Das Konto selbst bleibt bestehen.";
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Aus Organisation entfernen?", text, "Entfernen"))
+            return;
+
+        var ergebnis = await Api.MitgliedEntfernenAsync(OrgId, mitglied.BenutzerId);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, ergebnis.Status == System.Net.HttpStatusCode.Conflict ? Severity.Warning : Severity.Error);
+            return;
+        }
+
+        Snackbar.Add($"{mitglied.Benutzername} wurde aus der Organisation entfernt.", Severity.Success);
+        if (ich)
+            await AuthZustand.NeuLadenAsync(); // Organisations-Auswahl wechselt, die Seite lädt über Geaendert neu
+        else
+            await LadenAsync(mitSpinner: false);
+    }
+
+    private async Task PasswortLinkAsync(MitgliedDto mitglied)
+    {
+        var ergebnis = await Api.PasswortLinkAsync(OrgId, mitglied.BenutzerId);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Warning);
+            return;
+        }
+
+        await LinkDialog.ZeigenAsync(Dialoge, "Passwort-Link",
+            $"Mit diesem Link kann {mitglied.Benutzername} ein neues Passwort setzen. Gib ihn nur an diese Person weiter.",
+            ergebnis.Wert!.Link, ergebnis.Wert.GueltigBis);
+    }
+}
