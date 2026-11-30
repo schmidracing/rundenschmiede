@@ -1,0 +1,61 @@
+@page "/konto/passwort"
+@using System.ComponentModel.DataAnnotations
+@inject AuthApi AuthApi
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Passwort ändern · Rundenschmiede</PageTitle>
+
+<MudPaper Class="pa-6 mx-auto" Elevation="2" Style="max-width: 480px;">
+    <MudText Typo="Typo.h5" Class="mb-4">Passwort ändern</MudText>
+
+    <EditForm Model="_modell" OnValidSubmit="SpeichernAsync">
+        <DataAnnotationsValidator />
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_modell.Bisher" For="() => _modell.Bisher" Label="Bisheriges Passwort"
+                          InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="current-password" />
+            <MudTextField @bind-Value="_modell.Passwort" For="() => _modell.Passwort" Label="Neues Passwort"
+                          HelperText="Mindestens 8 Zeichen." InputType="InputType.Password" Variant="Variant.Outlined"
+                          autocomplete="new-password" Immediate="true" />
+            <MudTextField @bind-Value="_modell.Wiederholung" For="() => _modell.Wiederholung" Label="Neues Passwort wiederholen"
+                          InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="new-password" Immediate="true" />
+            <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Passwort speichern" />
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
+@code {
+    private readonly PasswortModell _modell = new();
+    private string? _fehler;
+    private bool _laeuft;
+
+    private async Task SpeichernAsync()
+    {
+        _laeuft = true;
+        _fehler = null;
+        var ergebnis = await AuthApi.PasswortAendernAsync(new PasswortAendernAnfrage(_modell.Bisher, _modell.Passwort));
+        _laeuft = false;
+
+        if (!ergebnis.Erfolgreich)
+        {
+            _fehler = ergebnis.Fehler;
+            return;
+        }
+        Snackbar.Add("Dein Passwort ist geändert.", Severity.Success);
+        Navigation.NavigateTo("");
+    }
+
+    private sealed class PasswortModell
+    {
+        [Required(ErrorMessage = "Bitte das bisherige Passwort eingeben.")]
+        public string Bisher { get; set; } = "";
+
+        [Required(ErrorMessage = "Bitte ein neues Passwort eingeben.")]
+        [MinLength(8, ErrorMessage = "Das Passwort braucht mindestens 8 Zeichen.")]
+        public string Passwort { get; set; } = "";
+
+        [Required(ErrorMessage = "Bitte das neue Passwort wiederholen.")]
+        [Compare(nameof(Passwort), ErrorMessage = "Die Passwörter stimmen nicht überein.")]
+        public string Wiederholung { get; set; } = "";
+    }
+}

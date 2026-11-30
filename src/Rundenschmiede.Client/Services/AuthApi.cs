@@ -112,4 +112,9 @@ public sealed class AuthApi(HttpClient http)
     public Task<ApiErgebnis<Leer>> PasswortZuruecksetzenAsync(PasswortZuruecksetzenAnfrage anfrage) =>
         ApiAufruf.OhneInhaltAsync(() => http.PostAsJsonAsync("api/auth/passwort-zuruecksetzen", anfrage),
             "Das Passwort konnte nicht geändert werden.");
+
+    /// <summary>Eigenes Passwort ändern. 400, wenn das bisherige Passwort falsch oder das neue zu schwach ist.</summary>
+    public Task<ApiErgebnis<Leer>> PasswortAendernAsync(PasswortAendernAnfrage anfrage) =>
+        ApiAufruf.OhneInhaltAsync(() => http.PostAsJsonAsync("api/auth/passwort-aendern", anfrage),
+            "Das Passwort konnte nicht geändert werden.");
 }

@@ -72,4 +72,24 @@ public class AuthController(
         await users.ResetAccessFailedCountAsync(user);
         return NoContent();
     }
+
+    /// <summary>Eigenes Passwort ändern. Dieses Gerät bleibt angemeldet.</summary>
+    [HttpPost("passwort-aendern")]
+    [EnableRateLimiting(AnmeldeLimit.Richtlinie)]
+    [Authorize]
+    public async Task<IActionResult> PasswortAendern(PasswortAendernAnfrage anfrage)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Fehler(StatusCodes.Status401Unauthorized, "Nicht angemeldet.");
+        if (string.IsNullOrEmpty(anfrage.AltesPasswort)) return Ungueltig("Bitte das bisherige Passwort eingeben.");
+
+        var ergebnis = await users.ChangePasswordAsync(user, anfrage.AltesPasswort, anfrage.NeuesPasswort ?? "");
+        if (ergebnis.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
+            return Ungueltig("Das bisherige Passwort ist falsch.");
+        if (!ergebnis.Succeeded) return IdentityFehler(ergebnis);
+
+        // Der Security-Stamp ist neu: Cookie für dieses Gerät erneuern
+        await signIn.RefreshSignInAsync(user);
+        return NoContent();
+    }
 }

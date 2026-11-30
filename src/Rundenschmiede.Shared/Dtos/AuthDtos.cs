@@ -17,6 +17,10 @@ namespace Rundenschmiede.Shared.Dtos;
 //   POST /api/auth/passwort-zuruecksetzen PasswortZuruecksetzenAnfrage (anonym)
 //                                                            -> 204 | 400 ProblemDetails (Link ungültig/abgelaufen, Passwort zu schwach)
 //
+// Eigenes Passwort ändern (angemeldet):
+//   POST /api/auth/passwort-aendern      PasswortAendernAnfrage
+//                                                            -> 204 | 400 ProblemDetails (bisheriges Passwort falsch, neues zu schwach) | 401
+//
 // Fehler kommen als ProblemDetails, die deutsche Meldung steht in Title und Detail.
 // Abgelehnte Einladung beim Annehmen (unbekannt, abgelaufen, schon verwendet, widerrufen): 400.
 
@@ -49,3 +53,6 @@ public record PasswortResetLinkDto(string Link, DateTime GueltigBis);
 
 /// <summary>Neues Passwort setzen. Email und Token kommen aus dem Link.</summary>
 public record PasswortZuruecksetzenAnfrage(string Email, string Token, string NeuesPasswort);
+
+/// <summary>Eigenes Passwort ändern. Das bisherige Passwort muss stimmen.</summary>
+public record PasswortAendernAnfrage(string AltesPasswort, string NeuesPasswort);

@@ -1,4 +1,4 @@
-@* Benutzermenü rechts in der AppBar: Name, Hell/Dunkel, Abmelden. *@
+@* Benutzermenü rechts in der AppBar: Name, Passwort ändern, Hell/Dunkel, Abmelden. *@
 @inject AuthApi AuthApi
 @inject AuthZustand AuthZustand
 @inject Darstellung Darstellung
@@ -20,6 +20,7 @@
                     </MudText>
                 </div>
                 <MudDivider />
+                <MudMenuItem Icon="@Icons.Material.Filled.Password" Href="konto/passwort">Passwort ändern</MudMenuItem>
                 <MudMenuItem Icon="@(Darstellung.Dunkel ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
                              OnClick="Darstellung.UmschaltenAsync">
                     @(Darstellung.Dunkel ? "Helles Design" : "Dunkles Design")
