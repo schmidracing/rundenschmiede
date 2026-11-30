@@ -1,0 +1,93 @@
+@* Rangliste nach schnellster gültiger Runde: Platz, Name, Team, Bestzeit, Abstände (s und %), Ø beste 5, Konstanz, Fenster.
+   Die eigene Zeile ist hervorgehoben. Am Handy als Karten (Breakpoint Sm). *@
+@using Rundenschmiede.Shared.Auswertung
+
+<MudTable T="RanglistenZeileDto" Items="Rangliste.Zeilen" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="1" Dense="true"
+          RowClassFunc="@((z, _) => z.IchSelbst ? "rangliste-ich" : "")" Class="rangliste-tabelle">
+    <HeaderContent>
+        <MudTh>Pl.</MudTh>
+        <MudTh>Name</MudTh>
+        <MudTh Style="text-align:right">Bestzeit</MudTh>
+        <MudTh Style="text-align:right">Abstand</MudTh>
+        @if (HatFeld)
+        {
+            <MudTh Style="text-align:right">Zur Feld-Bestzeit</MudTh>
+        }
+        <MudTh Style="text-align:right">Ø beste 5</MudTh>
+        <MudTh Style="text-align:right">Konstanz (σ)</MudTh>
+        <MudTh Style="text-align:right">Im Fenster (@AuswertungAnzeige.Fenster(Rangliste.Optionen))</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Platz">
+            @if (context.Platz == 1)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Warning" Size="Size.Small" Title="Platz 1" />
+            }
+            else
+            {
+                @(context.Platz?.ToString() ?? "–")
+            }
+        </MudTd>
+        <MudTd DataLabel="Name">
+            <b>@context.Name</b>
+            @if (context.IchSelbst)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined" Class="my-0 ml-1">ich</MudChip>
+            }
+            @if (context.TeamNamen.Count > 0)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                    @string.Join(", ", context.TeamNamen)@(context.AnderesTeam ? " · anderes Team" : "")
+                </MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Bestzeit" Style="text-align:right" Class="zeit"><b>@RennAnzeige.Zeit(context.Kennzahlen.SchnellsteMs)</b></MudTd>
+        <MudTd DataLabel="Abstand" Style="text-align:right" Class="zeit">@Abstand(context.AbstandZumSchnellsten)</MudTd>
+        @if (HatFeld)
+        {
+            <MudTd DataLabel="Zur Feld-Bestzeit" Style="text-align:right" Class="zeit">@Abstand(context.AbstandZurFeldBestzeit)</MudTd>
+        }
+        <MudTd DataLabel="@RennAnzeige.BesteNTitel(context.Kennzahlen)" Style="text-align:right" Class="zeit">
+            @RennAnzeige.Zeit(context.Kennzahlen.DurchschnittBesteMs)
+            @if (context.Kennzahlen.DurchschnittBesteUnvollstaendig && context.Kennzahlen.DurchschnittBesteAnzahl > 0)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (@context.Kennzahlen.DurchschnittBesteAnzahl)</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Konstanz (σ)" Style="text-align:right" Class="zeit">@RennAnzeige.Konstanz(context.Kennzahlen.KonstanzMs)</MudTd>
+        <MudTd DataLabel="Im Fenster" Style="text-align:right" Class="zeit">@RennAnzeige.ImFenster(context.Kennzahlen)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Keine Einträge.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@if (Rangliste.FeldBestzeitMs is { } feld)
+{
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-1">
+        Feld-Bestzeit <span class="zeit">@Zeitformat.Formatieren(feld)</span>.
+    </MudText>
+}
+
+@code {
+    [Parameter, EditorRequired] public RanglisteDto Rangliste { get; set; } = null!;
+
+    private bool HatFeld => Rangliste.FeldBestzeitMs is not null;
+
+    private static RenderFragment Abstand(Abstand? a) => __builder =>
+    {
+        if (a is null)
+        {
+            <span>–</span>
+        }
+        else if (a.Ms == 0)
+        {
+            <span>±0</span>
+        }
+        else
+        {
+            <span>@RennAnzeige.Abstand(a.Ms)</span>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (@AuswertungAnzeige.Prozent(a))</MudText>
+        }
+    };
+}

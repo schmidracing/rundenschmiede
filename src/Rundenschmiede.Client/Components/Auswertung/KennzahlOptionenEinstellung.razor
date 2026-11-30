@@ -1,0 +1,55 @@
+@* Aufklappbare Einstellungen der Kennzahlen: Ausreißer-Grenze (%) und Fenster (s). Standard 7 % / 0,5 s. *@
+@using Rundenschmiede.Shared.Auswertung
+
+<MudExpansionPanels Elevation="0" Outlined="true" Class="mb-3">
+    <MudExpansionPanel>
+        <TitleContent>
+            <div class="d-flex align-center gap-2">
+                <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" />
+                <MudText Typo="Typo.body2">
+                    Einstellungen: Ausreißer über @AuswertungAnzeige.Ausreisser(Optionen), Fenster @AuswertungAnzeige.Fenster(Optionen)
+                </MudText>
+            </div>
+        </TitleContent>
+        <ChildContent>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="5">
+                    <MudNumericField T="double" Value="Optionen.AusreisserProzent" ValueChanged="AusreisserGeaendertAsync" Label="Ausreißer ab (%)"
+                                     Min="0" Max="100" Step="1" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                     HelperText="Langsamere Runden zählen nicht zur Konstanz" />
+                </MudItem>
+                <MudItem xs="12" sm="5">
+                    <MudNumericField T="decimal" Value="Optionen.FensterMs / 1000m" ValueChanged="FensterGeaendertAsync" Label="Fenster (s)"
+                                     Min="0" Max="60" Step="0.1m" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                     HelperText="„Im Fenster“: höchstens so weit hinter der eigenen Bestzeit" />
+                </MudItem>
+                <MudItem xs="12" sm="2" Class="d-flex align-center">
+                    <MudButton Variant="Variant.Text" OnClick="StandardAsync" Disabled="IstStandard">Standard</MudButton>
+                </MudItem>
+            </MudGrid>
+        </ChildContent>
+    </MudExpansionPanel>
+</MudExpansionPanels>
+
+@code {
+    [Parameter] public KennzahlOptionen Optionen { get; set; } = KennzahlOptionen.Standard;
+    [Parameter] public EventCallback<KennzahlOptionen> OptionenChanged { get; set; }
+
+    private bool IstStandard => Optionen == KennzahlOptionen.Standard;
+
+    private Task AusreisserGeaendertAsync(double wert) =>
+        SetzenAsync(Optionen with { AusreisserProzent = Math.Clamp(wert, 0, 100) });
+
+    private Task FensterGeaendertAsync(decimal sekunden) =>
+        SetzenAsync(Optionen with { FensterMs = (int)Math.Round(Math.Clamp(sekunden, 0, 60) * 1000) });
+
+    private Task StandardAsync() => SetzenAsync(KennzahlOptionen.Standard);
+
+    private async Task SetzenAsync(KennzahlOptionen neu)
+    {
+        if (neu == Optionen)
+            return;
+        Optionen = neu;
+        await OptionenChanged.InvokeAsync(neu);
+    }
+}

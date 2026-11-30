@@ -1,0 +1,331 @@
+@page "/auswertung/ich"
+@inject AuswertungApi Api
+
+<PageTitle>Meine Auswertung · Rundenschmiede</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Auswertung</MudText>
+
+<AuswertungReiter Aktiv="AuswertungReiter.Seite.Ich" />
+
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+    Deine Runden aus Teamrennen aller Organisationen und aus deinem Logbuch.
+</MudText>
+
+<MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-2 pa-sm-4" Color="Color.Primary" SliderColor="Color.Secondary"
+         @bind-ActivePanelIndex="_tab">
+    <MudTabPanel Text="Veranstaltungen" Icon="@Icons.Material.Filled.Flag">
+        @if (_veranstaltungen is null)
+        {
+            <Laden />
+        }
+        else if (_veranstaltungenFehler is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_veranstaltungenFehler</MudAlert>
+        }
+        else if (_veranstaltungen.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info">Noch keine Veranstaltung, in der du gefahren bist.</MudAlert>
+        }
+        else
+        {
+            <MudTable T="MeineVeranstaltungDto" Items="_veranstaltungen" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Dense="true">
+                <HeaderContent>
+                    <MudTh>Datum</MudTh>
+                    <MudTh>Veranstaltung</MudTh>
+                    <MudTh Style="text-align:right">Meine Bestzeit</MudTh>
+                    <MudTh Style="text-align:right">Ø beste 5</MudTh>
+                    <MudTh Style="text-align:right">Platz</MudTh>
+                    <MudTh></MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Datum" Class="zeit">@RennAnzeige.Zeitraum(context.Von, context.Bis)</MudTd>
+                    <MudTd DataLabel="Veranstaltung">
+                        <b>@context.Name</b>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                            @context.StreckeName · @(context.Quelle == DatenQuelle.Logbuch ? "Logbuch" : $"{context.TeamName} ({context.OrganisationName})")
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Meine Bestzeit" Style="text-align:right" Class="zeit"><b>@RennAnzeige.Zeit(context.MeineBestzeitMs)</b></MudTd>
+                    <MudTd DataLabel="Ø beste 5" Style="text-align:right" Class="zeit">@RennAnzeige.Zeit(context.MeinDurchschnittBesteMs)</MudTd>
+                    <MudTd DataLabel="Platz" Style="text-align:right">
+                        @if (context.Platz is { } p)
+                        {
+                            <span>@p / @context.AnzahlFahrer</span>
+                        }
+                        else
+                        {
+                            <span>–</span>
+                        }
+                    </MudTd>
+                    <MudTd>
+                        @if (context.Quelle == DatenQuelle.Teamrennen && context.OrganisationId is { } org)
+                        {
+                            <MudButton Href="@($"auswertung?org={org}&veranstaltung={context.Id}")" Size="Size.Small" Variant="Variant.Outlined"
+                                       EndIcon="@Icons.Material.Filled.ChevronRight">Auswertung</MudButton>
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudTabPanel>
+
+    <MudTabPanel Text="Strecken" Icon="@Icons.Material.Filled.Route">
+        <MudSelect T="int" Value="_streckenJahr" ValueChanged="StreckenJahrAsync" Label="Zeitraum" Variant="Variant.Outlined" Dense="true"
+                   Class="mb-3" Style="max-width:240px">
+            <MudSelectItem T="int" Value="0">Alle Jahre</MudSelectItem>
+            @foreach (var j in Jahre)
+            {
+                <MudSelectItem T="int" Value="j">@j</MudSelectItem>
+            }
+        </MudSelect>
+        @if (_strecken is null)
+        {
+            <Laden />
+        }
+        else if (_streckenFehler is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_streckenFehler</MudAlert>
+        }
+        else if (_strecken.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info">Noch keine gültigen Runden in diesem Zeitraum.</MudAlert>
+        }
+        else
+        {
+            <MudGrid Spacing="2">
+                @foreach (var s in _strecken)
+                {
+                    <MudItem xs="12" md="6">
+                        <MudPaper Outlined="true" Class="pa-3 h-100">
+                            <div class="d-flex justify-space-between align-start gap-2 mb-1">
+                                <div>
+                                    <MudText Typo="Typo.subtitle1"><b>@s.StreckeName</b></MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        @string.Join(" · ", new[] { s.Ort, s.Variante }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                                        @(s.Offiziell ? "" : " · privat")
+                                    </MudText>
+                                </div>
+                                <MudText Typo="Typo.h6" Class="zeit">@Zeitformat.Formatieren(s.BestzeitMs)</MudText>
+                            </div>
+                            <MudSimpleTable Dense="true" Elevation="0">
+                                <tbody>
+                                    @foreach (var k in s.Klassen)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <MudText Typo="Typo.body2">@AuswertungAnzeige.Klasse(k.FahrzeugTyp, k.Klasse)</MudText>
+                                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                    @AuswertungAnzeige.Datum(k.Datum) · @k.VeranstaltungName · @k.FahrzeugName · @AuswertungAnzeige.Quelle(k.Quelle)
+                                                </MudText>
+                                            </td>
+                                            <td class="text-right zeit"><b>@Zeitformat.Formatieren(k.BestzeitMs)</b></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudTabPanel>
+
+    <MudTabPanel Text="Fortschritt" Icon="@Icons.Material.Filled.TrendingDown">
+        <MudGrid Spacing="2" Class="mb-2">
+            <MudItem xs="12" sm="6">
+                <MudSelect T="Guid" Value="_fStrecke" ValueChanged="FortschrittStreckeAsync" Label="Strecke" Variant="Variant.Outlined" Dense="true"
+                           ToStringFunc="StreckeText">
+                    <MudSelectItem T="Guid" Value="Guid.Empty">Alle Strecken</MudSelectItem>
+                    @foreach (var s in _alleStrecken)
+                    {
+                        <MudSelectItem T="Guid" Value="s.StreckeId">@s.StreckeName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6" sm="3">
+                <MudSelect T="int" Value="_fJahr" ValueChanged="FortschrittJahrAsync" Label="Jahr" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem T="int" Value="0">Alle Jahre</MudSelectItem>
+                    @foreach (var j in Jahre)
+                    {
+                        <MudSelectItem T="int" Value="j">@j</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6" sm="3">
+                <MudSelect T="FortschrittJe" Value="_fJe" ValueChanged="FortschrittJeAsync" Label="Ein Punkt je" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem T="FortschrittJe" Value="FortschrittJe.Veranstaltung">Veranstaltung</MudSelectItem>
+                    <MudSelectItem T="FortschrittJe" Value="FortschrittJe.Session">Session</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+
+        @if (_fortschritt is null)
+        {
+            <Laden />
+        }
+        else if (_fortschrittFehler is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_fortschrittFehler</MudAlert>
+        }
+        else if (_fortschritt.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info">Keine gültigen Runden für diese Auswahl.</MudAlert>
+        }
+        else
+        {
+            @if (_fortschritt.Count > 1)
+            {
+                <MudChipSet T="int" SelectionMode="SelectionMode.SingleSelection" SelectedValue="_reihe" SelectedValueChanged="i => _reihe = i"
+                            CheckMark="true" Variant="Variant.Outlined" SelectedColor="Color.Secondary" Class="mb-2">
+                    @for (var i = 0; i < _fortschritt.Count; i++)
+                    {
+                        var r = _fortschritt[i];
+                        <MudChip T="int" @key="i" Value="i">@r.StreckeName · @AuswertungAnzeige.Klasse(r.FahrzeugTyp, r.Klasse)</MudChip>
+                    }
+                </MudChipSet>
+            }
+            var reihe = _fortschritt[Math.Clamp(_reihe, 0, _fortschritt.Count - 1)];
+            <MudText Typo="Typo.subtitle1" Class="mb-1"><b>@reihe.StreckeName</b> · @AuswertungAnzeige.Klasse(reihe.FahrzeugTyp, reihe.Klasse)</MudText>
+            <MudPaper Outlined="true" Class="pa-2 pa-sm-3 mb-3">
+                <FortschrittDiagramm Reihe="reihe" />
+            </MudPaper>
+
+            <MudTable T="FortschrittPunktDto" Items="reihe.Punkte.Reverse()" Breakpoint="Breakpoint.Sm" Elevation="0" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Datum</MudTh>
+                    <MudTh>Veranstaltung</MudTh>
+                    <MudTh Style="text-align:right">Bestzeit</MudTh>
+                    <MudTh Style="text-align:right">Ø beste 5</MudTh>
+                    <MudTh Style="text-align:right">Konstanz</MudTh>
+                    <MudTh Style="text-align:right">Runden</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Datum" Class="zeit">@AuswertungAnzeige.Datum(context.Datum)</MudTd>
+                    <MudTd DataLabel="Veranstaltung">
+                        @context.VeranstaltungName
+                        @if (context.SessionArt is { } art)
+                        {
+                            <span class="mud-text-secondary"> · @RennAnzeige.Art(art)</span>
+                        }
+                        @if (context.Quelle == DatenQuelle.Logbuch)
+                        {
+                            <span class="mud-text-secondary"> · Logbuch</span>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Bestzeit" Style="text-align:right" Class="zeit">
+                        @if (context.NeueBestzeit)
+                        {
+                            <MudTooltip Text="Neue persönliche Bestzeit">
+                                <MudIcon Icon="@Icons.Material.Filled.Star" Color="Color.Warning" Size="Size.Small" Style="vertical-align:middle" />
+                            </MudTooltip>
+                        }
+                        <b>@Zeitformat.Formatieren(context.BestzeitMs)</b>
+                    </MudTd>
+                    <MudTd DataLabel="Ø beste 5" Style="text-align:right" Class="zeit">
+                        @RennAnzeige.Zeit(context.DurchschnittBesteMs)@(context.DurchschnittBesteUnvollstaendig ? " *" : "")
+                    </MudTd>
+                    <MudTd DataLabel="Konstanz" Style="text-align:right" Class="zeit">@RennAnzeige.Konstanz(context.KonstanzMs)</MudTd>
+                    <MudTd DataLabel="Runden" Style="text-align:right">@context.AnzahlGueltig</MudTd>
+                </RowTemplate>
+            </MudTable>
+            @if (reihe.Punkte.Any(p => p.DurchschnittBesteUnvollstaendig))
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-1">* weniger als 5 gültige Runden</MudText>
+            }
+        }
+    </MudTabPanel>
+</MudTabs>
+
+@code {
+    private int _tab;
+
+    private List<MeineVeranstaltungDto>? _veranstaltungen;
+    private string? _veranstaltungenFehler;
+
+    private List<MeineStreckeDto>? _strecken;
+    private string? _streckenFehler;
+    private int _streckenJahr;
+    private int _streckenNr;
+
+    /// <summary>Alle Strecken (ohne Jahresfilter) für die Auswahl im Fortschritt.</summary>
+    private List<MeineStreckeDto> _alleStrecken = [];
+    private List<FortschrittReiheDto>? _fortschritt;
+    private string? _fortschrittFehler;
+    private Guid _fStrecke;
+    private int _fJahr;
+    private FortschrittJe _fJe = FortschrittJe.Veranstaltung;
+    private int _reihe;
+    private int _fortschrittNr;
+
+    private IEnumerable<int> Jahre => (_veranstaltungen ?? [])
+        .SelectMany(v => new[] { v.Von.Year, v.Bis.Year })
+        .Append(Anzeige.Heute.Year)
+        .Distinct()
+        .OrderDescending();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var veranstaltungen = Api.MeineVeranstaltungenAsync();
+        var strecken = Api.MeineStreckenAsync();
+
+        var v = await veranstaltungen;
+        _veranstaltungenFehler = v.Fehler;
+        _veranstaltungen = v.Wert ?? [];
+
+        var s = await strecken;
+        _streckenFehler = s.Fehler;
+        _strecken = s.Wert ?? [];
+        _alleStrecken = _strecken;
+
+        // Fortschritt: Strecke der letzten Veranstaltung vorauswählen
+        var letzte = _veranstaltungen.FirstOrDefault(x => x.MeineBestzeitMs is not null);
+        if (letzte is not null && _alleStrecken.Any(x => x.StreckeId == letzte.StreckeId))
+            _fStrecke = letzte.StreckeId;
+        await FortschrittLadenAsync();
+    }
+
+    private string StreckeText(Guid id) =>
+        id == Guid.Empty ? "Alle Strecken" : _alleStrecken.FirstOrDefault(s => s.StreckeId == id)?.StreckeName ?? "";
+
+    private async Task StreckenJahrAsync(int jahr)
+    {
+        _streckenJahr = jahr;
+        var nr = ++_streckenNr;
+        _strecken = null;
+        var ergebnis = await Api.MeineStreckenAsync(jahr == 0 ? null : jahr);
+        if (nr != _streckenNr)
+            return;
+        _streckenFehler = ergebnis.Fehler;
+        _strecken = ergebnis.Wert ?? [];
+    }
+
+    private Task FortschrittStreckeAsync(Guid id)
+    {
+        _fStrecke = id;
+        return FortschrittLadenAsync();
+    }
+
+    private Task FortschrittJahrAsync(int jahr)
+    {
+        _fJahr = jahr;
+        return FortschrittLadenAsync();
+    }
+
+    private Task FortschrittJeAsync(FortschrittJe je)
+    {
+        _fJe = je;
+        return FortschrittLadenAsync();
+    }
+
+    private async Task FortschrittLadenAsync()
+    {
+        var nr = ++_fortschrittNr;
+        _fortschritt = null;
+        var ergebnis = await Api.FortschrittAsync(_fStrecke == Guid.Empty ? null : _fStrecke, _fJahr == 0 ? null : _fJahr, je: _fJe);
+        if (nr != _fortschrittNr)
+            return;
+        _fortschrittFehler = ergebnis.Fehler;
+        _fortschritt = ergebnis.Wert ?? [];
+        _reihe = 0;
+    }
+}

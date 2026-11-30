@@ -1,105 +1,354 @@
 @page "/auswertung"
+@using Rundenschmiede.Shared.Auswertung
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject AuswertungApi Api
 
 <PageTitle>Auswertung · Rundenschmiede</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-1">Auswertung</MudText>
-<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">Rennwochenende Wachauring · Rennen · 22.11.2026</MudText>
+<MudText Typo="Typo.h4" Class="mb-2">Auswertung</MudText>
 
-<VorschauHinweis />
+<AuswertungReiter Aktiv="AuswertungReiter.Seite.Vergleich" VeranstaltungId="_auswahl?.VeranstaltungId" SessionId="_auswahl?.SessionId" />
 
-<MudPaper Elevation="1" Class="pa-3 mb-4">
-    <MudGrid Spacing="2">
-        <MudItem xs="12" sm="6" md="4">
-            <MudSelect T="string" @bind-Value="_session" Label="Session" Variant="Variant.Outlined" Dense="true">
-                <MudSelectItem Value="@("Rennen")">Rennen</MudSelectItem>
-                <MudSelectItem Value="@("Qualifying")">Qualifying</MudSelectItem>
-                <MudSelectItem Value="@("Training")">Training</MudSelectItem>
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <MudSelect T="string" @bind-Value="_bezug" Label="Abstand zu" Variant="Variant.Outlined" Dense="true">
-                <MudSelectItem Value="@("Auswahl")">Schnellstem der Auswahl</MudSelectItem>
-                <MudSelectItem Value="@("Feld")">Feld-Bestzeit</MudSelectItem>
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" md="4" Class="d-flex align-center">
-            <MudSwitch @bind-Value="_nurMeinTeam" Color="Color.Secondary" Label="Nur mein Team" />
-        </MudItem>
-    </MudGrid>
-</MudPaper>
+@if (!_bereit)
+{
+    <Laden />
+}
+else if (OrgAuswahl.AktuelleId is not { } orgId)
+{
+    <MudAlert Severity="Severity.Info">Du bist in keiner Organisation. Deine eigene Auswertung findest du unter „Meine Auswertung“.</MudAlert>
+}
+else
+{
+    <VeranstaltungsWahl @key="orgId" OrgId="orgId" StartVeranstaltungId="Veranstaltung" StartSessionId="Session" AuswahlGeaendert="AuswahlGeaendertAsync" />
 
-<MudTable T="BeispielRanglistenEintrag" Items="_eintraege" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="1" Dense="true"
-          RowClassFunc="@((e, _) => e.Fahrer == "Florian" ? "rangliste-ich" : "")">
-    <HeaderContent>
-        <MudTh>#</MudTh>
-        <MudTh>Fahrer</MudTh>
-        <MudTh>Fahrzeug</MudTh>
-        <MudTh Style="text-align:right">Schnellste Runde</MudTh>
-        <MudTh Style="text-align:right">Abstand</MudTh>
-        <MudTh Style="text-align:right">Ø beste 5</MudTh>
-        <MudTh Style="text-align:right">Konstanz (σ)</MudTh>
-        <MudTh Style="text-align:right">Im Fenster</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="#">
-            @if (context.Platz == 1)
+    @if (_kandidatenLaden)
+    {
+        <Laden />
+    }
+    else if (_kandidatenFehler is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_kandidatenFehler</MudAlert>
+    }
+    else if (_kandidaten is { } k)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mb-3">
+            <div class="d-flex flex-wrap align-center gap-3 mb-2">
+                <MudToggleGroup T="AuswertungArt" Value="_art" ValueChanged="ArtGeaendertAsync" Color="Color.Primary" Size="Size.Small"
+                                CheckMark="false" Outlined="true">
+                    <MudToggleItem Value="AuswertungArt.Fahrer" Text="Fahrer" />
+                    <MudToggleItem Value="AuswertungArt.Fahrzeug" Text="Fahrzeug" />
+                    <MudToggleItem Value="AuswertungArt.Stint" Text="Stint" />
+                </MudToggleGroup>
+                @if (k.HatKart)
+                {
+                    <MudSwitch T="bool" Value="_andereTeams" ValueChanged="AndereTeamsGeaendertAsync" Color="Color.Secondary"
+                               Label="Andere Teams derselben Veranstaltung" />
+                }
+            </div>
+
+            @if (ZeigeFahrzeugWahl)
             {
-                <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Warning" Size="Size.Small" />
+                <MudSelect T="Guid" Value="_fahrzeugId ?? Guid.Empty" ValueChanged="FahrzeugGeaendertAsync" Label="Fahrzeug"
+                           Variant="Variant.Outlined" Dense="true" Class="mb-2" Style="max-width:420px"
+                           HelperText="Beim Auto vergleichst du Fahrer und Stints im selben Auto.">
+                    @if (k.HatKart)
+                    {
+                        <MudSelectItem T="Guid" Value="Guid.Empty">Alle Fahrzeuge</MudSelectItem>
+                    }
+                    @foreach (var f in k.Fahrzeuge)
+                    {
+                        <MudSelectItem T="Guid" Value="f.Id">@f.Name (@RennAnzeige.Fahrzeugtyp(f.Typ))@(f.AnderesTeam ? " · anderes Team" : "")</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            <div class="d-flex flex-wrap align-center justify-space-between gap-2">
+                <MudText Typo="Typo.subtitle2">Mit wem vergleichen?</MudText>
+                <div>
+                    <MudButton Size="Size.Small" OnClick="AlleWaehlenAsync" Disabled="Kandidaten.Count == 0">Alle</MudButton>
+                    <MudButton Size="Size.Small" OnClick="KeineWaehlenAsync" Disabled="_ausgewaehlt.Count == 0">Keine</MudButton>
+                </div>
+            </div>
+            @if (Kandidaten.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-2">Keine Einträge mit Runden für diese Auswahl.</MudText>
             }
             else
             {
-                @context.Platz
+                <MudChipSet T="Guid" SelectionMode="SelectionMode.MultiSelection" SelectedValues="_ausgewaehlt" SelectedValuesChanged="AuswahlChipsAsync"
+                            CheckMark="true" Variant="Variant.Outlined" SelectedColor="Color.Secondary" Class="kandidaten">
+                    @foreach (var c in Kandidaten)
+                    {
+                        <MudChip T="Guid" @key="c.Id" Value="c.Id" Class="@(c.IchSelbst ? "kandidat-ich" : "")">
+                            @c.Name
+                            <span class="zeit ml-1 kandidat-zeit">@RennAnzeige.Zeit(c.BestzeitMs)</span>
+                        </MudChip>
+                    }
+                </MudChipSet>
             }
-        </MudTd>
-        <MudTd DataLabel="Fahrer"><b>@context.Fahrer</b> <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true">@context.Team</MudText></MudTd>
-        <MudTd DataLabel="Fahrzeug">@context.Fahrzeug</MudTd>
-        <MudTd DataLabel="Schnellste Runde" Style="text-align:right" Class="zeit"><b>@Zeitformat.Formatieren(context.BestzeitMs)</b></MudTd>
-        <MudTd DataLabel="Abstand" Style="text-align:right" Class="zeit">
-            @if (context.AbstandMs == 0)
-            {
-                <span>–</span>
-            }
-            else
-            {
-                <span>@Zeitformat.AbstandDeutsch(context.AbstandMs, 3)</span>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (@Zeitformat.Prozent(context.AbstandProzent * 100, deutsch: true))</MudText>
-            }
-        </MudTd>
-        <MudTd DataLabel="Ø beste 5" Style="text-align:right" Class="zeit">@Zeitformat.Formatieren(context.SchnittBeste5Ms)</MudTd>
-        <MudTd DataLabel="Konstanz (σ)" Style="text-align:right" Class="zeit">@Zeitformat.Formatieren(context.KonstanzMs) s</MudTd>
-        <MudTd DataLabel="Im Fenster" Style="text-align:right">
-            <MudProgressLinear Value="@(context.AnteilImFenster * 100)" Color="Color.Secondary" Rounded="true" Size="Size.Medium" Class="im-fenster">
-                <MudText Typo="Typo.caption">@((context.AnteilImFenster * 100).ToString("0")) %</MudText>
-            </MudProgressLinear>
-        </MudTd>
-    </RowTemplate>
-</MudTable>
-
-<MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">
-    Konstanz: Standardabweichung der gültigen Runden ohne Ausreißer (über 7 % der Bestzeit).
-    Im Fenster: Anteil der Runden höchstens 0,5 s hinter der eigenen Bestzeit.
-</MudText>
-
-<MudGrid Spacing="3" Class="mt-2">
-    <MudItem xs="12" md="6">
-        <MudPaper Outlined="true" Class="pa-4 skizze-flaeche">
-            <MudText Typo="Typo.h6">Rundenverlauf</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">Diagramm kommt in Meilenstein 3.</MudText>
         </MudPaper>
-    </MudItem>
-    <MudItem xs="12" md="6">
-        <MudPaper Outlined="true" Class="pa-4 skizze-flaeche">
-            <MudText Typo="Typo.h6">Stint-Vergleich mit Setup-Unterschieden</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">Kommt in Meilenstein 3.</MudText>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+
+        <KennzahlOptionenEinstellung Optionen="_optionen" OptionenChanged="OptionenGeaendertAsync" />
+
+        @if (_vergleichFehler is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3">
+                @_vergleichFehler
+                @if (ZeigeFahrzeugWahl && _fahrzeugId is null)
+                {
+                    <span> Wähle oben ein Fahrzeug.</span>
+                }
+            </MudAlert>
+        }
+        else if (_ausgewaehlt.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-3">Wähle oben aus, mit wem du vergleichen möchtest.</MudAlert>
+        }
+        else if (_vergleichLaden && _vergleich is null)
+        {
+            <Laden />
+        }
+
+        @if (_vergleich is { } vg && _vergleichFehler is null && _ausgewaehlt.Count > 0)
+        {
+            <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-2">
+                <MudText Typo="Typo.h6">Rangliste</MudText>
+                <MudSwitch T="bool" Value="_ganzesFeld" ValueChanged="GanzesFeldGeaendertAsync" Color="Color.Primary"
+                           Label="Alle Einträge zeigen" />
+            </div>
+            @if (_ganzesFeld && _feldFehler is not null)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">@_feldFehler</MudAlert>
+            }
+            <div class="@(_vergleichLaden ? "wird-geladen" : "")">
+                <RanglisteTabelle Rangliste="@(_ganzesFeld && _feld is not null ? _feld : vg.Rangliste)" />
+            </div>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-1 mb-4">
+                Abstand zum Schnellsten @(_ganzesFeld ? "aller Einträge" : "der Auswahl").
+                Konstanz: Standardabweichung der gültigen Runden ohne Ausreißer (über @AuswertungAnzeige.Ausreisser(_optionen) der Bestzeit).
+                Im Fenster: Runden höchstens @AuswertungAnzeige.Fenster(_optionen) hinter der eigenen Bestzeit.
+            </MudText>
+
+            <MudPaper Outlined="true" Class="pa-2 pa-sm-3 mb-4">
+                <MudText Typo="Typo.h6" Class="mb-1">Rundenverlauf</MudText>
+                <RundenverlaufDiagramm Verlaeufe="vg.Verlaeufe" />
+            </MudPaper>
+        }
+    }
+}
 
 @code {
-    private string _session = "Rennen";
-    private string _bezug = "Auswahl";
-    private bool _nurMeinTeam;
+    [SupplyParameterFromQuery(Name = "veranstaltung")] public Guid? Veranstaltung { get; set; }
+    [SupplyParameterFromQuery(Name = "session")] public Guid? Session { get; set; }
+    [SupplyParameterFromQuery(Name = "org")] public Guid? Org { get; set; }
 
-    private IEnumerable<BeispielRanglistenEintrag> _eintraege =>
-        Beispieldaten.Rangliste.Where(e => !_nurMeinTeam || e.Team == "Team Blau");
+    /// <summary>Ein Eintrag der Auswahlliste, unabhängig von der Art.</summary>
+    private sealed record Kandidat(Guid Id, string Name, bool IchSelbst, int? BestzeitMs);
+
+    private VeranstaltungsAuswahl? _auswahl;
+    private VergleichsKandidatenDto? _kandidaten;
+    private bool _kandidatenLaden;
+    private string? _kandidatenFehler;
+
+    private AuswertungArt _art = AuswertungArt.Fahrer;
+    private bool _andereTeams;
+    private Guid? _fahrzeugId;
+    private KennzahlOptionen _optionen = KennzahlOptionen.Standard;
+    private IReadOnlyCollection<Guid> _ausgewaehlt = [];
+
+    private VergleichDto? _vergleich;
+    private bool _vergleichLaden;
+    private string? _vergleichFehler;
+    private bool _ganzesFeld;
+    private RanglisteDto? _feld;
+    private string? _feldFehler;
+    private int _ladeNr;
+    private bool _bereit;
+
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+
+    /// <summary>Fahrzeug wählen: beim Auto für Fahrer und Stints nötig (nur im selben Auto vergleichbar).</summary>
+    private bool ZeigeFahrzeugWahl => _kandidaten is { HatAuto: true } && _art != AuswertungArt.Fahrzeug;
+
+    private Guid? FahrzeugFilter => ZeigeFahrzeugWahl ? _fahrzeugId : null;
+
+    private List<Kandidat> Kandidaten => _kandidaten is not { } k ? [] : _art switch
+    {
+        AuswertungArt.Fahrer => k.Fahrer
+            .Where(f => FahrzeugFilter is not { } fz || f.FahrzeugIds.Contains(fz))
+            .Select(f => new Kandidat(f.Id, f.Name + Teams(f.AnderesTeam, f.TeamNamen), f.IchSelbst, f.BestzeitMs))
+            .ToList(),
+        AuswertungArt.Fahrzeug => k.Fahrzeuge
+            .Select(f => new Kandidat(f.Id, f.Name + Teams(f.AnderesTeam, f.TeamNamen), f.IchSelbst, f.BestzeitMs))
+            .ToList(),
+        _ => k.Stints
+            .Where(s => FahrzeugFilter is not { } fz || s.FahrzeugId == fz)
+            .OrderBy(s => s.SessionDatum).ThenBy(s => s.FahrzeugName).ThenBy(s => s.VonRunde)
+            .Select(s => new Kandidat(s.Id, AuswertungAnzeige.StintTitel(s) + Teams(s.AnderesTeam, s.TeamName is null ? [] : [s.TeamName]),
+                s.IchSelbst, s.BestzeitMs))
+            .ToList(),
+    };
+
+    private static string Teams(bool anderesTeam, IReadOnlyList<string> teams) =>
+        anderesTeam && teams.Count > 0 ? $" ({string.Join(", ", teams)})" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        // Link aus „Meine Auswertung“ kann auf eine andere Organisation zeigen
+        if (Org is { } org && org != OrgAuswahl.AktuelleId)
+            await OrgAuswahl.WaehlenAsync(org);
+        _bereit = true;
+    }
+
+    private void BeiOrgWechsel() => InvokeAsync(() =>
+    {
+        _ladeNr++;
+        _auswahl = null;
+        _kandidaten = null;
+        _vergleich = null;
+        _feld = null;
+        StateHasChanged();
+    });
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    // ---------- Laden ----------
+
+    private async Task AuswahlGeaendertAsync(VeranstaltungsAuswahl auswahl)
+    {
+        _auswahl = auswahl;
+        await KandidatenLadenAsync(neueAuswahl: true);
+    }
+
+    private async Task KandidatenLadenAsync(bool neueAuswahl)
+    {
+        if (_auswahl is null)
+            return;
+        var nr = ++_ladeNr;
+        _kandidatenLaden = _kandidaten is null || neueAuswahl;
+        var ergebnis = await Api.KandidatenAsync(OrgId, _auswahl.VeranstaltungId, _auswahl.SessionId, _andereTeams);
+        if (nr != _ladeNr)
+            return;
+        _kandidatenLaden = false;
+        _kandidatenFehler = ergebnis.Fehler;
+        _kandidaten = ergebnis.Wert;
+        if (_kandidaten is null)
+            return;
+
+        if (!_kandidaten.HatKart)
+            _andereTeams = false;
+        if (neueAuswahl || (_fahrzeugId is { } fz && _kandidaten.Fahrzeuge.All(f => f.Id != fz)))
+            _fahrzeugId = StandardFahrzeug(_kandidaten);
+
+        // Bisherige Auswahl behalten, soweit noch vorhanden (z. B. beim Umschalten „andere Teams“)
+        var vorhanden = Kandidaten.Select(c => c.Id).ToHashSet();
+        var behalten = neueAuswahl ? [] : _ausgewaehlt.Where(vorhanden.Contains).ToList();
+        _ausgewaehlt = behalten.Count > 0 ? behalten : StandardAuswahl();
+        await VergleichLadenAsync();
+    }
+
+    private async Task VergleichLadenAsync()
+    {
+        if (_auswahl is null || _kandidaten is null)
+            return;
+        var nr = ++_ladeNr;
+        if (_ausgewaehlt.Count == 0)
+        {
+            _vergleich = null;
+            _vergleichFehler = null;
+            return;
+        }
+
+        _vergleichLaden = true;
+        var anfrage = new VergleichAnfrage(_art, _ausgewaehlt.ToList(), _auswahl.SessionId, FahrzeugFilter,
+            _optionen.AusreisserProzent, _optionen.FensterMs);
+        var vergleichAufgabe = Api.VergleichAsync(OrgId, _auswahl.VeranstaltungId, anfrage);
+        var feldAufgabe = _ganzesFeld
+            ? Api.RanglisteAsync(OrgId, _auswahl.VeranstaltungId, _art, _auswahl.SessionId, FahrzeugFilter, _andereTeams, _optionen)
+            : null;
+        var vergleich = await vergleichAufgabe;
+        var feld = feldAufgabe is null ? null : await feldAufgabe;
+        if (nr != _ladeNr)
+            return;
+
+        _vergleichLaden = false;
+        _vergleichFehler = vergleich.Fehler;
+        _vergleich = vergleich.Wert;
+        _feld = feld?.Wert;
+        _feldFehler = feld?.Fehler;
+    }
+
+    // ---------- Standardwerte ----------
+
+    /// <summary>Beim Auto das Auto, in dem ich gefahren bin, bzw. das erste Auto; sonst alle Fahrzeuge.</summary>
+    private static Guid? StandardFahrzeug(VergleichsKandidatenDto k)
+    {
+        if (!k.HatAuto)
+            return null;
+        var autos = k.Fahrzeuge.Where(f => f.Typ == FahrzeugTyp.Auto).ToList();
+        var ich = k.Fahrer.FirstOrDefault(f => f.IchSelbst);
+        return autos.FirstOrDefault(a => ich?.FahrzeugIds.Contains(a.Id) == true)?.Id ?? autos.FirstOrDefault()?.Id;
+    }
+
+    /// <summary>„Ich“, wenn vorhanden, sonst die fünf Schnellsten.</summary>
+    private List<Guid> StandardAuswahl()
+    {
+        var liste = Kandidaten;
+        var ich = liste.Where(c => c.IchSelbst).Select(c => c.Id).ToList();
+        if (ich.Count > 0)
+            return ich;
+        return liste.Where(c => c.BestzeitMs is not null).OrderBy(c => c.BestzeitMs).Take(5).Select(c => c.Id).ToList();
+    }
+
+    // ---------- Bedienung ----------
+
+    private async Task ArtGeaendertAsync(AuswertungArt art)
+    {
+        _art = art;
+        _ausgewaehlt = StandardAuswahl();
+        _feld = null;
+        await VergleichLadenAsync();
+    }
+
+    private async Task AndereTeamsGeaendertAsync(bool wert)
+    {
+        _andereTeams = wert;
+        await KandidatenLadenAsync(neueAuswahl: false);
+    }
+
+    private async Task FahrzeugGeaendertAsync(Guid id)
+    {
+        _fahrzeugId = id == Guid.Empty ? null : id;
+        var vorhanden = Kandidaten.Select(c => c.Id).ToHashSet();
+        var behalten = _ausgewaehlt.Where(vorhanden.Contains).ToList();
+        _ausgewaehlt = behalten.Count > 0 ? behalten : StandardAuswahl();
+        await VergleichLadenAsync();
+    }
+
+    private async Task AuswahlChipsAsync(IReadOnlyCollection<Guid> werte)
+    {
+        // Reihenfolge der Liste beibehalten (bestimmt die Farben im Diagramm)
+        var neu = werte.ToHashSet();
+        _ausgewaehlt = Kandidaten.Select(c => c.Id).Where(neu.Contains).ToList();
+        await VergleichLadenAsync();
+    }
+
+    private Task AlleWaehlenAsync() => AuswahlChipsAsync(Kandidaten.Select(c => c.Id).ToList());
+
+    private Task KeineWaehlenAsync() => AuswahlChipsAsync([]);
+
+    private async Task OptionenGeaendertAsync(KennzahlOptionen optionen)
+    {
+        _optionen = optionen;
+        await VergleichLadenAsync();
+    }
+
+    private async Task GanzesFeldGeaendertAsync(bool wert)
+    {
+        _ganzesFeld = wert;
+        await VergleichLadenAsync();
+    }
 }

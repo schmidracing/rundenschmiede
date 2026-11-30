@@ -312,3 +312,80 @@ code {
     border-color: var(--mud-palette-info) !important;
     border-width: 2px !important;
 }
+
+/* ---------- Auswertung ---------- */
+
+.auswertung-reiter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    padding-bottom: 8px;
+}
+
+/* Auswahl „mit wem vergleichen“: eigene Einträge fett, Bestzeit dezent */
+.kandidat-ich {
+    font-weight: 700;
+}
+
+.kandidat-zeit {
+    opacity: 0.75;
+    font-size: 0.8rem;
+}
+
+.kandidaten .mud-chip {
+    min-height: 32px;
+}
+
+/* Während des Nachladens alte Werte leicht ausgegraut zeigen */
+.wird-geladen {
+    opacity: 0.6;
+    transition: opacity 0.2s;
+}
+
+/* Diagramme: volle Breite (Achsen färbt MudBlazor passend zum Hell-/Dunkel-Modus) */
+.diagramm {
+    width: 100%;
+    overflow: hidden;
+}
+
+/* Stint-Vergleich: Setup-Tabelle scrollt am Handy waagrecht, erste Spalte bleibt stehen */
+.setup-vergleich {
+    overflow-x: auto;
+}
+
+.setup-vergleich th, .setup-vergleich td {
+    white-space: nowrap;
+}
+
+.setup-vergleich .setup-feld {
+    position: sticky;
+    left: 0;
+    background-color: var(--mud-palette-surface);
+    z-index: 1;
+}
+
+.setup-vergleich tr.setup-unterschied td {
+    background-color: rgba(225, 6, 0, 0.10);
+    font-weight: 600;
+}
+
+.setup-vergleich tr.setup-unterschied td.setup-feld {
+    background-image: linear-gradient(rgba(225, 6, 0, 0.10), rgba(225, 6, 0, 0.10));
+}
+
+.setup-vergleich tr.setup-gruppe td {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--mud-palette-text-secondary);
+    background-color: var(--mud-palette-background-gray);
+}
+
+.farb-punkt {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 4px;
+}

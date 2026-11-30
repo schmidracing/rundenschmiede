@@ -3,6 +3,7 @@
 @inject AktuellerBenutzer Benutzer
 @inject OrgAuswahl OrgAuswahl
 @inject RenndatenApi Api
+@inject AuswertungApi AuswertungApi
 
 <PageTitle>Start · Rundenschmiede</PageTitle>
 
@@ -62,32 +63,57 @@
                 <CardHeaderContent>
                     <MudText Typo="Typo.h6">Meine Bestzeiten pro Strecke</MudText>
                 </CardHeaderContent>
+                <CardHeaderActions>
+                    <MudButton Href="auswertung/ich" Size="Size.Small" Color="Color.Secondary">Alle</MudButton>
+                </CardHeaderActions>
             </MudCardHeader>
-            <div class="px-3">
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Icon="@Icons.Material.Filled.Science">
-                    <b>Beispieldaten.</b> Die echten Bestzeiten kommen mit der Auswertung.
-                </MudAlert>
-            </div>
-            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-                <thead>
-                    <tr>
-                        <th>Strecke</th>
-                        <th class="text-right">Bestzeit</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var b in Beispieldaten.MeineBestzeiten)
-                    {
+            @if (_strecken is null)
+            {
+                <Laden />
+            }
+            else if (_streckenFehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="ma-3">@_streckenFehler</MudAlert>
+            }
+            else if (_strecken.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 pb-4">Noch keine Bestzeiten. Sie erscheinen, sobald du Runden gefahren bist.</MudText>
+            }
+            else
+            {
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead>
                         <tr>
-                            <td>
-                                <MudText Typo="Typo.body2">@b.Strecke</MudText>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@b.Fahrzeug · @b.Datum.ToString("dd.MM.yyyy") · @b.Quelle</MudText>
-                            </td>
-                            <td class="text-right zeit"><b>@Zeitformat.Formatieren(b.ZeitMs)</b></td>
+                            <th>Strecke</th>
+                            <th class="text-right">Bestzeit</th>
                         </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in _strecken)
+                        {
+                            var k = s.Klassen.FirstOrDefault();
+                            <tr>
+                                <td>
+                                    <MudText Typo="Typo.body2">@s.StreckeName@(string.IsNullOrWhiteSpace(s.Variante) ? "" : $" · {s.Variante}")</MudText>
+                                    @if (k is not null)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            @AuswertungAnzeige.Klasse(k.FahrzeugTyp, k.Klasse) · @k.FahrzeugName · @AuswertungAnzeige.Datum(k.Datum) · @AuswertungAnzeige.Quelle(k.Quelle)
+                                        </MudText>
+                                    }
+                                    @if (s.Klassen.Count > 1)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                                            + @(s.Klassen.Count - 1) weitere @(s.Klassen.Count == 2 ? "Klasse" : "Klassen")
+                                        </MudText>
+                                    }
+                                </td>
+                                <td class="text-right zeit"><b>@Zeitformat.Formatieren(s.BestzeitMs)</b></td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
         </MudCard>
     </MudItem>
 </MudGrid>
@@ -98,11 +124,18 @@
     private string? _fehler;
     private int _ladeNr;
 
+    private List<MeineStreckeDto>? _strecken;
+    private string? _streckenFehler;
+
     protected override async Task OnInitializedAsync()
     {
         OrgAuswahl.Geaendert += BeiOrgWechsel;
+        var strecken = AuswertungApi.MeineStreckenAsync();
         await OrgAuswahl.BereitAsync();
         await LadenAsync();
+        var ergebnis = await strecken;
+        _streckenFehler = ergebnis.Fehler;
+        _strecken = ergebnis.Wert ?? [];
     }
 
     private async void BeiOrgWechsel()

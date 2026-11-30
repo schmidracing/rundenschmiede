@@ -14,7 +14,7 @@
         <span class="kennzahl-titel">@RennAnzeige.BesteNTitel(Kennzahlen)</span>
         <span class="kennzahl-wert zeit">@RennAnzeige.Zeit(Kennzahlen.DurchschnittBesteMs)</span>
     </div>
-    <div class="kennzahl" title="Standardabweichung der gültigen Runden, Ausreißer über 7 % der Bestzeit ignoriert">
+    <div class="kennzahl" title="Standardabweichung der gültigen Runden, Ausreißer über @AuswertungAnzeige.Ausreisser(Optionen) der Bestzeit ignoriert">
         <span class="kennzahl-titel">Konstanz</span>
         <span class="kennzahl-wert zeit">@RennAnzeige.Konstanz(Kennzahlen.KonstanzMs)</span>
         @if (Kennzahlen.AusreisserAnzahl > 0)
@@ -22,8 +22,8 @@
             <span class="kennzahl-info">@Kennzahlen.AusreisserAnzahl Ausreißer ignoriert</span>
         }
     </div>
-    <div class="kennzahl" title="Runden höchstens 0,5 s hinter der eigenen Bestzeit">
-        <span class="kennzahl-titel">Im Fenster (0,5 s)</span>
+    <div class="kennzahl" title="Runden höchstens @AuswertungAnzeige.Fenster(Optionen) hinter der eigenen Bestzeit">
+        <span class="kennzahl-titel">Im Fenster (@AuswertungAnzeige.Fenster(Optionen))</span>
         <span class="kennzahl-wert zeit">@RennAnzeige.ImFenster(Kennzahlen)</span>
     </div>
     @if (ZeigeFeld)
@@ -46,4 +46,7 @@
 
     /// <summary>Kleinere Kacheln (z. B. je Stint oder in der Vorschau).</summary>
     [Parameter] public bool Kompakt { get; set; }
+
+    /// <summary>Verwendete Kennzahl-Optionen (Beschriftung von Ausreißer-Grenze und Fenster).</summary>
+    [Parameter] public KennzahlOptionen Optionen { get; set; } = KennzahlOptionen.Standard;
 }

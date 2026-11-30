@@ -1,0 +1,325 @@
+@page "/auswertung/stints"
+@using Rundenschmiede.Shared.Auswertung
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject AuswertungApi Api
+@inject Darstellung Darstellung
+
+<PageTitle>Stint-Vergleich · Rundenschmiede</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Auswertung</MudText>
+
+<AuswertungReiter Aktiv="AuswertungReiter.Seite.Stints" VeranstaltungId="_auswahl?.VeranstaltungId" SessionId="_auswahl?.SessionId" />
+
+@if (!_bereit)
+{
+    <Laden />
+}
+else if (OrgAuswahl.AktuelleId is not { } orgId)
+{
+    <MudAlert Severity="Severity.Info">Du bist in keiner Organisation.</MudAlert>
+}
+else
+{
+    <VeranstaltungsWahl @key="orgId" OrgId="orgId" StartVeranstaltungId="Veranstaltung" StartSessionId="Session" AuswahlGeaendert="AuswahlGeaendertAsync" />
+
+    <MudPaper Outlined="true" Class="pa-3 mb-3">
+        <MudText Typo="Typo.subtitle2" Class="mb-1">Stints auswählen (mindestens zwei, auch aus verschiedenen Sessions und Veranstaltungen)</MudText>
+        @if (_kandidatenLaden)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Secondary" />
+        }
+        else if (_kandidatenFehler is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">@_kandidatenFehler</MudAlert>
+        }
+        else if (_kandidaten.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Keine Stints in dieser Auswahl.</MudText>
+        }
+        else
+        {
+            @foreach (var gruppe in _kandidaten.GroupBy(s => s.SessionId))
+            {
+                var erste = gruppe.First();
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-1">
+                    @RennAnzeige.SessionTitel(erste.SessionArt, erste.SessionName) · @Anzeige.DatumZeit(erste.SessionDatum)
+                </MudText>
+                <div class="d-flex flex-wrap gap-1">
+                    @foreach (var s in gruppe.OrderBy(s => s.FahrzeugName).ThenBy(s => s.VonRunde))
+                    {
+                        var gewaehlt = IstGewaehlt(s.Id);
+                        <MudChip T="string" @key="s.Id" Variant="@(gewaehlt ? Variant.Filled : Variant.Outlined)" Color="@(gewaehlt ? Color.Secondary : Color.Default)"
+                                 Icon="@(gewaehlt ? Icons.Material.Filled.Check : null)" OnClick="() => UmschaltenAsync(s)"
+                                 Class="@(s.IchSelbst ? "kandidat-ich" : "")">
+                            @s.FahrerName · @s.FahrzeugName · R @s.VonRunde–@s.BisRunde
+                            <span class="zeit ml-1 kandidat-zeit">@RennAnzeige.Zeit(s.BestzeitMs)</span>
+                        </MudChip>
+                    }
+                </div>
+            }
+        }
+
+        @if (_gewaehlt.Count > 0)
+        {
+            <MudDivider Class="my-2" />
+            <div class="d-flex flex-wrap align-center gap-1">
+                <MudText Typo="Typo.subtitle2" Class="mr-2">Ausgewählt (@_gewaehlt.Count):</MudText>
+                @foreach (var s in _gewaehlt)
+                {
+                    <MudChip T="string" @key="s.Id" Size="Size.Small" OnClose="() => UmschaltenAsync(s)" Color="Color.Secondary" Variant="Variant.Text">
+                        @AuswertungAnzeige.StintTitel(s)
+                    </MudChip>
+                }
+                <MudButton Size="Size.Small" OnClick="LeerenAsync">Alle entfernen</MudButton>
+            </div>
+        }
+    </MudPaper>
+
+    <KennzahlOptionenEinstellung Optionen="_optionen" OptionenChanged="OptionenGeaendertAsync" />
+
+    @if (_gewaehlt.Count < 2)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-3">Wähle mindestens zwei Stints aus, um sie zu vergleichen.</MudAlert>
+    }
+    else if (_fehler is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">@_fehler</MudAlert>
+    }
+    else if (_vergleich is null)
+    {
+        <Laden />
+    }
+    else
+    {
+        var farben = DiagrammFarben.Palette(Darstellung.Dunkel);
+        <MudText Typo="Typo.h6" Class="mb-2">Kennzahlen</MudText>
+        <MudGrid Spacing="2" Class="mb-4">
+            @for (var i = 0; i < _vergleich.Stints.Count; i++)
+            {
+                var s = _vergleich.Stints[i];
+                var farbe = farben[i % farben.Length];
+                <MudItem xs="12" sm="6" md="4">
+                    <MudPaper Outlined="true" Class="pa-3 h-100 stint-spalte" Style="@($"border-top: 4px solid {farbe}")">
+                        <div class="d-flex justify-space-between align-start gap-2">
+                            <div>
+                                <MudText Typo="Typo.subtitle1"><b>@(s.FahrerName ?? "ohne Fahrer")</b> · @s.FahrzeugName</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                                    @s.VeranstaltungName · @RennAnzeige.SessionTitel(s.SessionArt, s.SessionName) · @AuswertungAnzeige.Datum(s.SessionDatum)
+                                </MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">Runden @s.VonRunde–@s.BisRunde</MudText>
+                            </div>
+                            <div class="text-right">
+                                @if (s.Platz == 1)
+                                {
+                                    <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Warning" Title="Schnellster Stint" />
+                                }
+                                else if (s.Platz is { } p)
+                                {
+                                    <MudText Typo="Typo.h6">@p.</MudText>
+                                }
+                                @if (s.AbstandZumSchnellsten is { Ms: > 0 } a)
+                                {
+                                    <MudText Typo="Typo.caption" Class="zeit d-block">@RennAnzeige.Abstand(a.Ms)</MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="zeit d-block">@AuswertungAnzeige.Prozent(a)</MudText>
+                                }
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <KennzahlenAnzeige Kennzahlen="s.Kennzahlen" Kompakt="true" Optionen="_vergleich.Optionen" />
+                        </div>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+
+        <MudPaper Outlined="true" Class="pa-2 pa-sm-3 mb-4">
+            <MudText Typo="Typo.h6" Class="mb-1">Rundenverlauf</MudText>
+            <RundenverlaufDiagramm Verlaeufe="_verlaeufe" XAchse="Runde im Stint" />
+        </MudPaper>
+
+        <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-2">
+            <MudText Typo="Typo.h6">Setup-Unterschiede</MudText>
+            <MudSwitch T="bool" Value="_alleFelder" ValueChanged="AlleFelderGeaendertAsync" Color="Color.Primary" Label="Alle Felder" />
+        </div>
+        @if (_vergleich.Setup.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">
+                @(_alleFelder ? "Für diese Stints ist kein Setup eingetragen." : "Keine Unterschiede im Setup.")
+            </MudAlert>
+        }
+        else
+        {
+            <div class="setup-vergleich mb-4">
+                <MudSimpleTable Dense="true" Bordered="true" Elevation="1">
+                    <thead>
+                        <tr>
+                            <th class="setup-feld">Feld</th>
+                            @for (var i = 0; i < _vergleich.Stints.Count; i++)
+                            {
+                                var s = _vergleich.Stints[i];
+                                <th>
+                                    <span class="farb-punkt" style="@($"background:{farben[i % farben.Length]}")"></span>
+                                    @AuswertungAnzeige.StintKurz(s)
+                                    <div class="text-caption mud-text-secondary">@s.FahrzeugName</div>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var gruppe in _vergleich.Setup.GroupBy(z => z.Gruppe))
+                        {
+                            @if (!string.IsNullOrWhiteSpace(gruppe.Key))
+                            {
+                                <tr class="setup-gruppe">
+                                    <td colspan="@(_vergleich.Stints.Count + 1)">@gruppe.Key</td>
+                                </tr>
+                            }
+                            @foreach (var z in gruppe)
+                            {
+                                <tr class="@(z.Unterschiedlich ? "setup-unterschied" : "")">
+                                    <td class="setup-feld">
+                                        @z.FeldName
+                                        @if (!string.IsNullOrWhiteSpace(z.Einheit))
+                                        {
+                                            <span class="mud-text-secondary"> (@z.Einheit)</span>
+                                        }
+                                    </td>
+                                    @foreach (var w in z.Werte)
+                                    {
+                                        <td>@(w ?? "–")</td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-4">Hervorgehoben: Felder mit unterschiedlichen Werten.</MudText>
+        }
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "veranstaltung")] public Guid? Veranstaltung { get; set; }
+    [SupplyParameterFromQuery(Name = "session")] public Guid? Session { get; set; }
+
+    private VeranstaltungsAuswahl? _auswahl;
+    private List<StintKandidatDto> _kandidaten = [];
+    private bool _kandidatenLaden;
+    private string? _kandidatenFehler;
+    private bool _ersteAuswahl = true;
+
+    /// <summary>Ausgewählte Stints, bleiben beim Wechsel der Veranstaltung erhalten.</summary>
+    private readonly List<StintKandidatDto> _gewaehlt = [];
+    private bool _alleFelder;
+    private KennzahlOptionen _optionen = KennzahlOptionen.Standard;
+
+    private StintVergleichDto? _vergleich;
+    private List<RundenVerlaufDto> _verlaeufe = [];
+    private string? _fehler;
+    private int _ladeNr;
+    private int _kandidatenNr;
+    private bool _bereit;
+
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        Darstellung.Geaendert += BeiDarstellung;
+        await OrgAuswahl.BereitAsync();
+        _bereit = true;
+    }
+
+    private void BeiOrgWechsel() => InvokeAsync(() =>
+    {
+        _ladeNr++;
+        _auswahl = null;
+        _kandidaten = [];
+        _gewaehlt.Clear();
+        _vergleich = null;
+        StateHasChanged();
+    });
+
+    private void BeiDarstellung() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        OrgAuswahl.Geaendert -= BeiOrgWechsel;
+        Darstellung.Geaendert -= BeiDarstellung;
+    }
+
+    private bool IstGewaehlt(Guid id) => _gewaehlt.Any(s => s.Id == id);
+
+    private async Task AuswahlGeaendertAsync(VeranstaltungsAuswahl auswahl)
+    {
+        _auswahl = auswahl;
+        var nr = ++_kandidatenNr;
+        _kandidatenLaden = true;
+        // Nur Stints der eigenen Veranstaltung: der Stint-Vergleich braucht direkt sichtbare Veranstaltungen
+        var ergebnis = await Api.KandidatenAsync(OrgId, auswahl.VeranstaltungId, auswahl.SessionId, andereTeams: false);
+        if (nr != _kandidatenNr)
+            return;
+        _kandidatenLaden = false;
+        _kandidatenFehler = ergebnis.Fehler;
+        _kandidaten = ergebnis.Wert?.Stints.Where(s => !s.AnderesTeam).OrderBy(s => s.SessionDatum).ToList() ?? [];
+
+        // Von der Session-Seite aus: Stints dieser Session gleich vorauswählen
+        if (_ersteAuswahl && Session is { } sId && auswahl.SessionId == sId && _gewaehlt.Count == 0)
+        {
+            _gewaehlt.AddRange(_kandidaten.Where(s => s.SessionId == sId).Take(20));
+            await VergleichLadenAsync();
+        }
+        _ersteAuswahl = false;
+    }
+
+    private async Task UmschaltenAsync(StintKandidatDto stint)
+    {
+        var i = _gewaehlt.FindIndex(s => s.Id == stint.Id);
+        if (i >= 0)
+            _gewaehlt.RemoveAt(i);
+        else
+            _gewaehlt.Add(stint);
+        await VergleichLadenAsync();
+    }
+
+    private async Task LeerenAsync()
+    {
+        _gewaehlt.Clear();
+        await VergleichLadenAsync();
+    }
+
+    private async Task AlleFelderGeaendertAsync(bool wert)
+    {
+        _alleFelder = wert;
+        await VergleichLadenAsync();
+    }
+
+    private async Task OptionenGeaendertAsync(KennzahlOptionen optionen)
+    {
+        _optionen = optionen;
+        await VergleichLadenAsync();
+    }
+
+    private async Task VergleichLadenAsync()
+    {
+        var nr = ++_ladeNr;
+        _fehler = null;
+        if (_gewaehlt.Count < 2)
+        {
+            _vergleich = null;
+            return;
+        }
+
+        var anfrage = new StintVergleichAnfrage(_gewaehlt.Select(s => s.Id).ToList(), _alleFelder, _optionen.AusreisserProzent, _optionen.FensterMs);
+        var ergebnis = await Api.StintVergleichAsync(OrgId, anfrage);
+        if (nr != _ladeNr)
+            return;
+        _fehler = ergebnis.Fehler;
+        _vergleich = ergebnis.Wert;
+        _verlaeufe = _vergleich?.Stints
+            .Select(s => new RundenVerlaufDto(s.StintId, $"{AuswertungAnzeige.StintKurz(s)} · {s.FahrzeugName}", s.Runden))
+            .ToList() ?? [];
+    }
+}

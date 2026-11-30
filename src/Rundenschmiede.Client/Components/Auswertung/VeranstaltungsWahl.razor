@@ -1,0 +1,131 @@
+@* Auswahl der Veranstaltung (sichtbare Veranstaltungen der Organisation) und optional einer Session.
+   Meldet jede Änderung über AuswahlGeaendert. Ohne gültige Vorgabe wird die neueste Veranstaltung gewählt. *@
+@inject RenndatenApi Api
+
+@if (_laden)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Secondary" Class="my-4" />
+}
+else if (_fehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_fehler</MudAlert>
+}
+else if (_liste.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Class="mb-3">
+        Noch keine Veranstaltung, die du auswerten kannst. Als Fahrer siehst du Veranstaltungen, in denen du einen Stint gefahren bist.
+    </MudAlert>
+}
+else
+{
+    <MudGrid Spacing="2" Class="mb-2">
+        <MudItem xs="12" sm="7">
+            <MudSelect T="Guid" Value="_vId" ValueChanged="VeranstaltungWaehlenAsync" Label="Veranstaltung" Variant="Variant.Outlined"
+                       Dense="true" ToStringFunc="VeranstaltungText">
+                @foreach (var v in _liste)
+                {
+                    <MudSelectItem T="Guid" Value="v.Id">
+                        <div>@v.Name</div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@v.StreckeName · @RennAnzeige.Zeitraum(v.Von, v.Bis) · @v.TeamName</MudText>
+                    </MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="5">
+            <MudSelect T="Guid" Value="_sId" ValueChanged="SessionWaehlenAsync" Label="Session" Variant="Variant.Outlined" Dense="true"
+                       ToStringFunc="SessionText" Disabled="_sessions is null">
+                <MudSelectItem T="Guid" Value="Guid.Empty">Ganze Veranstaltung</MudSelectItem>
+                @foreach (var s in _sessions ?? [])
+                {
+                    <MudSelectItem T="Guid" Value="s.Id">@SessionText(s.Id)</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    /// <summary>Organisation, deren Veranstaltungen gewählt werden.</summary>
+    [Parameter, EditorRequired] public Guid OrgId { get; set; }
+
+    /// <summary>Vorgabe beim ersten Laden (z. B. aus der Adresse).</summary>
+    [Parameter] public Guid? StartVeranstaltungId { get; set; }
+
+    [Parameter] public Guid? StartSessionId { get; set; }
+
+    /// <summary>Gewählte Veranstaltung und Session (null = ganze Veranstaltung).</summary>
+    [Parameter] public EventCallback<VeranstaltungsAuswahl> AuswahlGeaendert { get; set; }
+
+    private List<VeranstaltungListeDto> _liste = [];
+    private IReadOnlyList<SessionKurzDto>? _sessions;
+    private Guid _vId;
+    private Guid _sId;
+    private bool _laden = true;
+    private string? _fehler;
+    private Guid? _geladeneOrg;
+    private int _ladeNr;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_geladeneOrg == OrgId)
+            return;
+        _geladeneOrg = OrgId;
+        var nr = ++_ladeNr;
+        _laden = true;
+        var ergebnis = await Api.VeranstaltungenAsync(OrgId);
+        if (nr != _ladeNr)
+            return;
+        _fehler = ergebnis.Fehler;
+        _liste = ergebnis.Wert ?? [];
+        _laden = false;
+
+        var start = _liste.FirstOrDefault(v => v.Id == StartVeranstaltungId) ?? _liste.FirstOrDefault();
+        if (start is null)
+            return;
+        await SetzenAsync(start.Id, start.Id == StartVeranstaltungId ? StartSessionId : null);
+    }
+
+    private Task VeranstaltungWaehlenAsync(Guid id) => id == _vId ? Task.CompletedTask : SetzenAsync(id, null);
+
+    private async Task SessionWaehlenAsync(Guid id)
+    {
+        if (id == _sId)
+            return;
+        _sId = id;
+        await MeldenAsync();
+    }
+
+    private async Task SetzenAsync(Guid vId, Guid? sId)
+    {
+        _vId = vId;
+        _sId = Guid.Empty;
+        _sessions = null;
+        var nr = ++_ladeNr;
+        var detail = await Api.VeranstaltungAsync(OrgId, vId);
+        if (nr != _ladeNr)
+            return;
+        _sessions = detail.Wert?.Sessions ?? [];
+        if (sId is { } s && _sessions.Any(x => x.Id == s))
+            _sId = s;
+        await MeldenAsync();
+    }
+
+    private Task MeldenAsync()
+    {
+        var v = _liste.First(x => x.Id == _vId);
+        var s = _sessions?.FirstOrDefault(x => x.Id == _sId);
+        return AuswahlGeaendert.InvokeAsync(new VeranstaltungsAuswahl(v, s));
+    }
+
+    private string VeranstaltungText(Guid id) =>
+        _liste.FirstOrDefault(v => v.Id == id) is { } v ? $"{v.Name} · {v.StreckeName}" : "";
+
+    private string SessionText(Guid id)
+    {
+        if (id == Guid.Empty)
+            return "Ganze Veranstaltung";
+        return _sessions?.FirstOrDefault(s => s.Id == id) is { } s
+            ? $"{RennAnzeige.SessionTitel(s.Art, s.Name)} · {Anzeige.DatumZeit(s.Datum)}"
+            : "";
+    }
+}

@@ -1,0 +1,33 @@
+@* Reiter zwischen den Seiten der Auswertung. Gibt die gewählte Veranstaltung/Session an die anderen Seiten weiter. *@
+
+<div class="auswertung-reiter mb-4">
+    @foreach (var (seite, text, icon, pfad) in Seiten)
+    {
+        <MudButton Href="@Link(pfad, seite)" Variant="@(Aktiv == seite ? Variant.Filled : Variant.Text)"
+                   Color="@(Aktiv == seite ? Color.Primary : Color.Default)" StartIcon="@icon" Size="Size.Medium">
+            @text
+        </MudButton>
+    }
+</div>
+
+@code {
+    public enum Seite { Vergleich, Stints, Ich }
+
+    [Parameter, EditorRequired] public Seite Aktiv { get; set; }
+    [Parameter] public Guid? VeranstaltungId { get; set; }
+    [Parameter] public Guid? SessionId { get; set; }
+
+    private static readonly (Seite, string, string, string)[] Seiten =
+    [
+        (Seite.Vergleich, "Vergleich", Icons.Material.Filled.Leaderboard, "auswertung"),
+        (Seite.Stints, "Stints", Icons.Material.Filled.CompareArrows, "auswertung/stints"),
+        (Seite.Ich, "Meine Auswertung", Icons.Material.Filled.Person, "auswertung/ich"),
+    ];
+
+    private string Link(string pfad, Seite seite)
+    {
+        if (seite == Seite.Ich || VeranstaltungId is not { } v)
+            return pfad;
+        return $"{pfad}?veranstaltung={v}" + (SessionId is { } s ? $"&session={s}" : "");
+    }
+}

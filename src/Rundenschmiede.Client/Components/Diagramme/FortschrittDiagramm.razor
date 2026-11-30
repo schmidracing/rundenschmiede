@@ -1,0 +1,76 @@
+@* Saison-Fortschritt einer Strecke und Fahrzeugklasse: Bestzeit, Ø beste 5 und persönliche Bestzeit je Veranstaltung.
+   Neue Bestzeiten sind in der Beschriftung der x-Achse mit ★ markiert. Kapselt die Diagramm-Bibliothek (MudChart). *@
+@using System.Globalization
+@implements IDisposable
+@inject Darstellung Darstellung
+
+@if (Reihe.Punkte.Count == 0)
+{
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-4">Keine Daten im gewählten Zeitraum.</MudText>
+}
+else
+{
+    <div class="diagramm">
+        <MudChart T="double" ChartType="ChartType.Line" ChartSeries="_serien" ChartLabels="_beschriftungen" ChartOptions="_optionen"
+                  Width="100%" Height="@Hoehe" />
+    </div>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">★ = neue persönliche Bestzeit</MudText>
+}
+
+@code {
+    [Parameter, EditorRequired] public FortschrittReiheDto Reihe { get; set; } = null!;
+
+    [Parameter] public string Hoehe { get; set; } = "300px";
+
+    private List<ChartSeries<double>> _serien = [];
+    private string[] _beschriftungen = [];
+    private LineChartOptions _optionen = new();
+    private FortschrittReiheDto? _aufgebaut;
+    private bool? _dunkel;
+
+    protected override void OnInitialized() => Darstellung.Geaendert += BeiDarstellung;
+
+    public void Dispose() => Darstellung.Geaendert -= BeiDarstellung;
+
+    private void BeiDarstellung() => InvokeAsync(() => { Aufbauen(); StateHasChanged(); });
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_aufgebaut, Reihe) || _dunkel != Darstellung.Dunkel)
+            Aufbauen();
+    }
+
+    private void Aufbauen()
+    {
+        _aufgebaut = Reihe;
+        _dunkel = Darstellung.Dunkel;
+        var punkte = Reihe.Punkte;
+        var mehrereJahre = punkte.Select(p => p.Datum.Year).Distinct().Count() > 1;
+
+        _beschriftungen = punkte
+            .Select(p => DateTime.SpecifyKind(p.Datum, DateTimeKind.Utc).ToLocalTime()
+                             .ToString(mehrereJahre ? "dd.MM.yy" : "dd.MM.", CultureInfo.InvariantCulture)
+                         + (p.NeueBestzeit ? " ★" : ""))
+            .ToArray();
+
+        _serien =
+        [
+            new ChartSeries<double> { Name = "Bestzeit", Data = new ChartData<double>(punkte.Select(p => (double?)p.BestzeitMs).ToList()) },
+            new ChartSeries<double> { Name = "Ø beste 5", Data = new ChartData<double>(punkte.Select(p => p.DurchschnittBesteMs).ToList()) },
+            new ChartSeries<double> { Name = "Persönliche Bestzeit", Data = new ChartData<double>(punkte.Select(p => (double?)p.BisherBesteMs).ToList()) },
+        ];
+
+        var farben = DiagrammFarben.Palette(Darstellung.Dunkel);
+        _optionen = new LineChartOptions
+        {
+            ChartPalette = [farben[0], farben[1], farben[2]],
+            YAxisToStringFunc = DiagrammAchse.Zeit,
+            XAxisLabelInterval = Math.Max(1, punkte.Count / 10),
+            ShowDataMarkers = true,
+            LineStrokeWidth = 2,
+            ShowToolTipsOnTouch = true,
+            TooltipTitleFormat = "{{SERIES_NAME}}",
+            TooltipSubtitleFormat = "{{X_VALUE}}: {{Y_AXIS_VALUE}}",
+        };
+    }
+}

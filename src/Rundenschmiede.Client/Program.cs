@@ -30,6 +30,7 @@ builder.Services.AddScoped<AdminApi>();
 builder.Services.AddScoped<OrganisationApi>();
 builder.Services.AddScoped<StammdatenApi>();
 builder.Services.AddScoped<RenndatenApi>();
+builder.Services.AddScoped<AuswertungApi>();
 builder.Services.AddScoped<Zwischenablage>();
 
 // Zustand der Oberfläche
