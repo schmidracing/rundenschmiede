@@ -28,6 +28,7 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 builder.Services.AddScoped<AuthApi>();
 builder.Services.AddScoped<AdminApi>();
 builder.Services.AddScoped<OrganisationApi>();
+builder.Services.AddScoped<StammdatenApi>();
 builder.Services.AddScoped<Zwischenablage>();
 
 // Zustand der Oberfläche
