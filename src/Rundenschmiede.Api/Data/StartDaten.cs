@@ -10,6 +10,8 @@ namespace Rundenschmiede.Api.Data;
 /// <list type="bullet">
 /// <item>Erster Plattform-Admin, wenn es noch keinen gibt und Seed:AdminEmail, Seed:AdminBenutzername,
 ///       Seed:AdminPasswort konfiguriert sind.</item>
+/// <item>Offizielle Strecken in Österreich (<see cref="OffizielleStrecken"/>), wenn es noch keine offiziellen
+///       Strecken gibt (auch in Production).</item>
 /// <item>Nur Development: Demo-Organisation „Schmid Racing“ mit dem Admin als Org-Admin und einem Team,
 ///       wenn es noch gar keine Organisation gibt.</item>
 /// </list>
@@ -25,6 +27,7 @@ public static class StartDaten
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(StartDaten));
 
         var admin = await PlattformAdminAsync(db, users, config, log);
+        await OffizielleStreckenAsync(db, log);
 
         if (umgebung.IsDevelopment() && admin is not null && !await db.Organisationen.IgnoreQueryFilters().AnyAsync())
         {
@@ -41,6 +44,32 @@ public static class StartDaten
             await db.SaveChangesAsync();
             log.LogInformation("Demo-Organisation {Name} angelegt", org.Name);
         }
+    }
+
+    /// <summary>
+    /// Start-Seed offizieller Strecken. Nur gesicherte Angaben: Länge und Variante bleiben leer, wenn sie nicht
+    /// eindeutig feststehen (der Plattform-Admin ergänzt sie unter /api/admin/strecken).
+    /// </summary>
+    public static IReadOnlyList<(string Name, string Ort, string? Variante, int? LaengeMeter)> OffizielleStrecken { get; } =
+    [
+        ("Wachauring", "Melk", null, null),
+        ("Red Bull Ring", "Spielberg", "Grand Prix", 4318),
+        ("Salzburgring", "Plainfeld", null, null),
+    ];
+
+    /// <summary>
+    /// Legt die <see cref="OffizielleStrecken"/> an, wenn es noch gar keine offiziellen Strecken gibt
+    /// (auch keine gelöschten, damit vom Admin gelöschte Strecken nicht zurückkommen).
+    /// </summary>
+    /// <returns>Anzahl angelegter Strecken.</returns>
+    public static async Task<int> OffizielleStreckenAsync(AppDbContext db, ILogger? log = null)
+    {
+        if (await db.Strecken.IgnoreQueryFilters().AnyAsync(s => s.Offiziell)) return 0;
+        foreach (var (name, ort, variante, laenge) in OffizielleStrecken)
+            db.Strecken.Add(new Strecke { Name = name, Ort = ort, Variante = variante, LaengeMeter = laenge, Offiziell = true });
+        await db.SaveChangesAsync();
+        log?.LogInformation("{Anzahl} offizielle Strecken angelegt", OffizielleStrecken.Count);
+        return OffizielleStrecken.Count;
     }
 
     private static async Task<Benutzer?> PlattformAdminAsync(AppDbContext db, UserManager<Benutzer> users,

@@ -27,7 +27,7 @@ namespace Rundenschmiede.Api.Auth;
 /// (Objekt ist fremd). Ist man Mitglied, darf aber nicht bearbeiten, antwortet er mit 403.
 /// Alle Ergebnisse werden pro Anfrage zwischengespeichert, mehrfaches Fragen ist billig.
 /// </remarks>
-public class Berechtigungen
+public partial class Berechtigungen
 {
     private readonly AppDbContext _db;
     private readonly TimeProvider _zeit;
