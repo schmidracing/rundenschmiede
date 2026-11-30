@@ -44,6 +44,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.TryAddSingleton(TimeProvider.System);
 // Zentraler Berechtigungsdienst für den eingeloggten Benutzer (pro Anfrage)
 builder.Services.AddScoped(Berechtigungen.AusAnfrage);
+builder.Services.AddScoped<Rundenschmiede.Api.Renndaten.RenndatenDienst>();
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
