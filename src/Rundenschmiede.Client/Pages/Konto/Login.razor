@@ -1,0 +1,75 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@layout LeerLayout
+@using System.ComponentModel.DataAnnotations
+@inject AuthApi AuthApi
+@inject AuthZustand AuthZustand
+@inject NavigationManager Navigation
+
+<PageTitle>Anmelden · Rundenschmiede</PageTitle>
+
+<MudPaper Class="pa-6" Elevation="2">
+    <MudText Typo="Typo.h5" Class="mb-1">Anmelden</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">Rundenzeiten- und Setup-Logbuch</MudText>
+
+    <EditForm Model="_modell" OnValidSubmit="AnmeldenAsync">
+        <DataAnnotationsValidator />
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_modell.Email" For="() => _modell.Email" Label="E-Mail" InputType="InputType.Email"
+                          Variant="Variant.Outlined" autocomplete="username" Immediate="true" />
+            <MudTextField @bind-Value="_modell.Passwort" For="() => _modell.Passwort" Label="Passwort" InputType="InputType.Password"
+                          Variant="Variant.Outlined" autocomplete="current-password" Immediate="true" />
+
+            <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Anmelden" />
+        </MudStack>
+    </EditForm>
+
+    <MudDivider Class="my-4" />
+    <MudText Typo="Typo.body2" Color="Color.Secondary">Kein Konto? Konten gibt es nur per Einladung.</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary">Passwort vergessen? Wende dich an deinen Admin.</MudText>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery(Name = "zurueck")] public string? Zurueck { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = null!;
+
+    private readonly LoginModell _modell = new();
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Schon angemeldet: direkt weiter
+        var zustand = await AuthState;
+        if (zustand.User.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo(LoginAdresse.SicheresZiel(Zurueck), replace: true);
+    }
+
+    private async Task AnmeldenAsync()
+    {
+        _laeuft = true;
+        _fehler = null;
+        var ergebnis = await AuthApi.LoginAsync(new LoginAnfrage(_modell.Email.Trim(), _modell.Passwort));
+        _laeuft = false;
+
+        if (!ergebnis.Erfolgreich)
+        {
+            _fehler = ergebnis.Fehler;
+            return;
+        }
+
+        AuthZustand.Angemeldet(ergebnis.Wert!);
+        Navigation.NavigateTo(LoginAdresse.SicheresZiel(Zurueck));
+    }
+
+    private sealed class LoginModell
+    {
+        [Required(ErrorMessage = "Bitte E-Mail eingeben.")]
+        [EmailAddress(ErrorMessage = "Bitte eine gültige E-Mail-Adresse eingeben.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Bitte Passwort eingeben.")]
+        public string Passwort { get; set; } = "";
+    }
+}

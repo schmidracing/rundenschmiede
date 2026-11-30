@@ -1,0 +1,38 @@
+@* Zeigt den Inhalt nur, wenn der Benutzer Org-Admin der gewählten Organisation ist. *@
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+
+@if (!_bereit)
+{
+    <Laden />
+}
+else if (OrgAuswahl.IstOrgAdmin)
+{
+    @ChildContent
+}
+else if (KeinZugriff is not null)
+{
+    @KeinZugriff
+}
+else
+{
+    <MudAlert Severity="Severity.Warning">Diesen Bereich sehen nur Admins der gewählten Organisation.</MudAlert>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? KeinZugriff { get; set; }
+
+    private bool _bereit;
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiAenderung;
+        await OrgAuswahl.BereitAsync();
+        _bereit = true;
+    }
+
+    private void BeiAenderung() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiAenderung;
+}

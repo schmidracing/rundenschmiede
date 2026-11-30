@@ -1,0 +1,129 @@
+@page "/einladung/{Token}"
+@attribute [AllowAnonymous]
+@layout LeerLayout
+@using System.ComponentModel.DataAnnotations
+@inject AuthApi AuthApi
+@inject AuthZustand AuthZustand
+@inject NavigationManager Navigation
+
+<PageTitle>Einladung · Rundenschmiede</PageTitle>
+
+<MudPaper Class="pa-6" Elevation="2">
+    @if (_laden)
+    {
+        <Laden />
+    }
+    else if (_info is null)
+    {
+        <MudText Typo="Typo.h5" Class="mb-4">Einladung</MudText>
+        <MudAlert Severity="Severity.Warning" Class="mb-4">@_ladeFehler</MudAlert>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+            Bitte deinen Admin um eine neue Einladung. Hast du schon ein Konto, kannst du dich direkt anmelden.
+        </MudText>
+        <MudButton Href="login" Variant="Variant.Filled" Color="Color.Secondary" FullWidth="true">Zur Anmeldung</MudButton>
+    }
+    else
+    {
+        <MudText Typo="Typo.h5" Class="mb-1">Einladung annehmen</MudText>
+        <MudText Typo="Typo.body1" Class="mb-1">
+            Du wurdest zur Organisation <b>@_info.OrganisationName</b> eingeladen.
+        </MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">E-Mail: @_info.Email</MudText>
+
+        @if (_info.KontoExistiert)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+                Zu dieser E-Mail gibt es schon ein Konto. Bestätige die Einladung mit deinem Passwort.
+            </MudAlert>
+            <EditForm Model="_bestehend" OnValidSubmit="BestehendAnnehmenAsync">
+                <DataAnnotationsValidator />
+                <MudStack Spacing="3">
+                    <MudTextField @bind-Value="_bestehend.Passwort" For="() => _bestehend.Passwort" Label="Passwort"
+                                  InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="current-password" Immediate="true" />
+                    <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Einladung annehmen" />
+                </MudStack>
+            </EditForm>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="mb-4">Lege deinen Benutzernamen und dein Passwort fest.</MudText>
+            <EditForm Model="_neu" OnValidSubmit="NeuAnnehmenAsync">
+                <DataAnnotationsValidator />
+                <MudStack Spacing="3">
+                    <MudTextField @bind-Value="_neu.Benutzername" For="() => _neu.Benutzername" Label="Benutzername"
+                                  HelperText="Eindeutig, andere finden dich darüber." Variant="Variant.Outlined" autocomplete="username" Immediate="true" />
+                    <MudTextField @bind-Value="_neu.Passwort" For="() => _neu.Passwort" Label="Passwort" HelperText="Mindestens 8 Zeichen."
+                                  InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="new-password" Immediate="true" />
+                    <MudTextField @bind-Value="_neu.Wiederholung" For="() => _neu.Wiederholung" Label="Passwort wiederholen"
+                                  InputType="InputType.Password" Variant="Variant.Outlined" autocomplete="new-password" Immediate="true" />
+                    <FehlerUndKnopf Fehler="_fehler" Laeuft="_laeuft" Text="Konto anlegen" />
+                </MudStack>
+            </EditForm>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    private bool _laden = true;
+    private EinladungInfoDto? _info;
+    private string? _ladeFehler;
+    private string? _fehler;
+    private bool _laeuft;
+    private readonly NeuesKontoModell _neu = new();
+    private readonly BestehendesKontoModell _bestehend = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _laden = true;
+        var ergebnis = await AuthApi.EinladungLesenAsync(Token);
+        _info = ergebnis.Wert;
+        _ladeFehler = ergebnis.Fehler;
+        _laden = false;
+    }
+
+    private Task NeuAnnehmenAsync() =>
+        AnnehmenAsync(new EinladungAnnehmenAnfrage(Token, _neu.Benutzername.Trim(), _neu.Passwort));
+
+    private Task BestehendAnnehmenAsync() =>
+        AnnehmenAsync(new EinladungAnnehmenAnfrage(Token, null, _bestehend.Passwort));
+
+    private async Task AnnehmenAsync(EinladungAnnehmenAnfrage anfrage)
+    {
+        _laeuft = true;
+        _fehler = null;
+        var ergebnis = await AuthApi.EinladungAnnehmenAsync(anfrage);
+        _laeuft = false;
+
+        if (!ergebnis.Erfolgreich)
+        {
+            _fehler = ergebnis.Fehler;
+            return;
+        }
+
+        AuthZustand.Angemeldet(ergebnis.Wert!);
+        Navigation.NavigateTo("", replace: true);
+    }
+
+    private sealed class NeuesKontoModell
+    {
+        [Required(ErrorMessage = "Bitte Benutzernamen eingeben.")]
+        [StringLength(30, MinimumLength = 3, ErrorMessage = "Der Benutzername muss 3 bis 30 Zeichen lang sein.")]
+        public string Benutzername { get; set; } = "";
+
+        [Required(ErrorMessage = "Bitte Passwort eingeben.")]
+        [MinLength(8, ErrorMessage = "Das Passwort braucht mindestens 8 Zeichen.")]
+        public string Passwort { get; set; } = "";
+
+        [Required(ErrorMessage = "Bitte Passwort wiederholen.")]
+        [Compare(nameof(Passwort), ErrorMessage = "Die Passwörter stimmen nicht überein.")]
+        public string Wiederholung { get; set; } = "";
+    }
+
+    private sealed class BestehendesKontoModell
+    {
+        [Required(ErrorMessage = "Bitte Passwort eingeben.")]
+        public string Passwort { get; set; } = "";
+    }
+}

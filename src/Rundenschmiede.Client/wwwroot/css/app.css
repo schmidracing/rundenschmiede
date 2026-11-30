@@ -38,7 +38,7 @@
 }
 
     .blazor-error-boundary::after {
-        content: "An error has occurred."
+        content: "Ein Fehler ist aufgetreten."
     }
 
 .loading-progress {
@@ -59,7 +59,7 @@
     }
 
         .loading-progress circle:last-child {
-            stroke: #1b6ec2;
+            stroke: #e10600;
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -72,7 +72,7 @@
 }
 
     .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
+        content: var(--blazor-load-percentage-text, "Laden");
     }
 
 code {
@@ -86,4 +86,70 @@ code {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+/* ---------- Rundenschmiede ---------- */
+
+/* Zeiten mit gleich breiten Ziffern, damit Spalten sauber untereinander stehen */
+.zeit {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.marke {
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-style: italic;
+}
+
+.marke-icon {
+    color: #e10600;
+}
+
+.org-name {
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nav-bereich {
+    display: block;
+    color: var(--mud-palette-text-secondary);
+}
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+/* Rundentabelle */
+.runden-tabelle tr.runde-ungueltig td {
+    color: var(--mud-palette-text-secondary);
+    text-decoration-color: var(--mud-palette-error);
+}
+
+.runden-tabelle tr.runde-ungueltig td.zeit {
+    text-decoration: line-through;
+}
+
+.runden-tabelle tr.runde-best td {
+    font-weight: 700;
+}
+
+.stint-karte {
+    border-left: 4px solid var(--mud-palette-secondary) !important;
+}
+
+/* Rangliste: eigene Zeile hervorheben */
+.rangliste-ich {
+    background-color: rgba(225, 6, 0, 0.08);
+}
+
+.im-fenster {
+    min-width: 80px;
+}
+
+.skizze-flaeche {
+    min-height: 140px;
+    border-style: dashed !important;
 }

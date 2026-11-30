@@ -1,0 +1,20 @@
+@* Fehlermeldung und Absende-Knopf für Formulare (Login, Einladung). *@
+
+@if (Fehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Dense="true">@Fehler</MudAlert>
+}
+<MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Large"
+           FullWidth="true" Disabled="Laeuft">
+    @if (Laeuft)
+    {
+        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+    }
+    @Text
+</MudButton>
+
+@code {
+    [Parameter] public string? Fehler { get; set; }
+    [Parameter] public bool Laeuft { get; set; }
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+}

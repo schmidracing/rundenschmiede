@@ -1,0 +1,72 @@
+@page "/veranstaltungen"
+@inject NavigationManager Navigation
+
+<PageTitle>Veranstaltungen · Rundenschmiede</PageTitle>
+
+<div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-4">
+    <MudText Typo="Typo.h4">Veranstaltungen</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" Disabled="true">
+        Neue Veranstaltung
+    </MudButton>
+</div>
+
+<VorschauHinweis />
+
+<MudTable T="BeispielVeranstaltung" Items="_gefiltert" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="1"
+          OnRowClick="ZeileGeklickt" RowClass="cursor-pointer">
+    <ToolBarContent>
+        <MudTextField @bind-Value="_suche" Placeholder="Suchen (Name, Strecke, Team)" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="mt-0" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Datum</MudTh>
+        <MudTh>Veranstaltung</MudTh>
+        <MudTh>Strecke</MudTh>
+        <MudTh>Team</MudTh>
+        <MudTh>Fahrzeug</MudTh>
+        <MudTh Style="text-align:right">Sessions</MudTh>
+        <MudTh Style="text-align:right">Meine Bestzeit</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Datum">@Zeitraum(context)</MudTd>
+        <MudTd DataLabel="Veranstaltung"><b>@context.Name</b></MudTd>
+        <MudTd DataLabel="Strecke">@context.Strecke</MudTd>
+        <MudTd DataLabel="Team">@context.Team</MudTd>
+        <MudTd DataLabel="Fahrzeug">@FahrzeugText(context.Fahrzeugtyp)</MudTd>
+        <MudTd DataLabel="Sessions" Style="text-align:right">@context.AnzahlSessions</MudTd>
+        <MudTd DataLabel="Meine Bestzeit" Style="text-align:right" Class="zeit">
+            @(context.MeineBestzeitMs is { } best ? ZeitAnzeige.Runde(best) : "–")
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Keine Veranstaltungen gefunden.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private string _suche = "";
+
+    private IEnumerable<BeispielVeranstaltung> _gefiltert =>
+        Beispieldaten.Veranstaltungen.Where(v => string.IsNullOrWhiteSpace(_suche)
+            || v.Name.Contains(_suche, StringComparison.CurrentCultureIgnoreCase)
+            || v.Strecke.Contains(_suche, StringComparison.CurrentCultureIgnoreCase)
+            || v.Team.Contains(_suche, StringComparison.CurrentCultureIgnoreCase));
+
+    private static string Zeitraum(BeispielVeranstaltung v) =>
+        v.Von == v.Bis ? v.Von.ToString("dd.MM.yyyy") : $"{v.Von:dd.MM.}–{v.Bis:dd.MM.yyyy}";
+
+    private static string FahrzeugText(FahrzeugTyp typ) => typ switch
+    {
+        FahrzeugTyp.Leihkart => "Leihkart",
+        FahrzeugTyp.EigenesKart => "Kart",
+        FahrzeugTyp.Auto => "Auto",
+        _ => typ.ToString(),
+    };
+
+    private void ZeileGeklickt(TableRowClickEventArgs<BeispielVeranstaltung> e)
+    {
+        // Skizze: nur die Beispiel-Session ist hinterlegt
+        if (e.Item?.Id == Beispieldaten.WachauringId)
+            Navigation.NavigateTo($"veranstaltungen/{Beispieldaten.WachauringId}/sessions/{Beispieldaten.RennenWachauringId}");
+    }
+}

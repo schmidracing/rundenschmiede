@@ -1,0 +1,34 @@
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+
+<MudNavMenu Class="py-2" Color="Color.Secondary">
+    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Start</MudNavLink>
+    <MudNavLink Href="veranstaltungen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Flag">Veranstaltungen</MudNavLink>
+    <MudNavLink Href="auswertung" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">Auswertung</MudNavLink>
+    <MudNavLink Href="fahrzeuge" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsCar">Fahrzeuge</MudNavLink>
+    <MudNavLink Href="strecken" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Route">Strecken</MudNavLink>
+    <MudNavLink Href="logbuch" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MenuBook">Mein Logbuch</MudNavLink>
+
+    @if (OrgAuswahl.IstOrgAdmin)
+    {
+        <MudDivider Class="my-2" />
+        <MudText Typo="Typo.overline" Class="px-4 nav-bereich">Verwaltung</MudText>
+        <MudNavLink Href="verwaltung/teams" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Groups">Teams &amp; Mitglieder</MudNavLink>
+        <MudNavLink Href="verwaltung/einladungen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MailOutline">Einladungen</MudNavLink>
+    }
+
+    <AuthorizeView Policy="@AuthZustand.PlattformAdminRichtlinie">
+        <MudDivider Class="my-2" />
+        <MudText Typo="Typo.overline" Class="px-4 nav-bereich">Plattform</MudText>
+        <MudNavLink Href="plattform/organisationen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Domain">Organisationen</MudNavLink>
+        <MudNavLink Href="plattform/streckenvorschlaege" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AddLocationAlt">Streckenvorschläge</MudNavLink>
+    </AuthorizeView>
+</MudNavMenu>
+
+@code {
+    protected override void OnInitialized() => OrgAuswahl.Geaendert += BeiAenderung;
+
+    private void BeiAenderung() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiAenderung;
+}

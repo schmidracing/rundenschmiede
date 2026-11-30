@@ -1,0 +1,105 @@
+@page "/auswertung"
+
+<PageTitle>Auswertung · Rundenschmiede</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-1">Auswertung</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">Rennwochenende Wachauring · Rennen · 22.11.2026</MudText>
+
+<VorschauHinweis />
+
+<MudPaper Elevation="1" Class="pa-3 mb-4">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6" md="4">
+            <MudSelect T="string" @bind-Value="_session" Label="Session" Variant="Variant.Outlined" Dense="true">
+                <MudSelectItem Value="@("Rennen")">Rennen</MudSelectItem>
+                <MudSelectItem Value="@("Qualifying")">Qualifying</MudSelectItem>
+                <MudSelectItem Value="@("Training")">Training</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudSelect T="string" @bind-Value="_bezug" Label="Abstand zu" Variant="Variant.Outlined" Dense="true">
+                <MudSelectItem Value="@("Auswahl")">Schnellstem der Auswahl</MudSelectItem>
+                <MudSelectItem Value="@("Feld")">Feld-Bestzeit</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="4" Class="d-flex align-center">
+            <MudSwitch @bind-Value="_nurMeinTeam" Color="Color.Secondary" Label="Nur mein Team" />
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudTable T="BeispielRanglistenEintrag" Items="_eintraege" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="1" Dense="true"
+          RowClassFunc="@((e, _) => e.Fahrer == "Florian" ? "rangliste-ich" : "")">
+    <HeaderContent>
+        <MudTh>#</MudTh>
+        <MudTh>Fahrer</MudTh>
+        <MudTh>Fahrzeug</MudTh>
+        <MudTh Style="text-align:right">Schnellste Runde</MudTh>
+        <MudTh Style="text-align:right">Abstand</MudTh>
+        <MudTh Style="text-align:right">Ø beste 5</MudTh>
+        <MudTh Style="text-align:right">Konstanz (σ)</MudTh>
+        <MudTh Style="text-align:right">Im Fenster</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="#">
+            @if (context.Platz == 1)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Warning" Size="Size.Small" />
+            }
+            else
+            {
+                @context.Platz
+            }
+        </MudTd>
+        <MudTd DataLabel="Fahrer"><b>@context.Fahrer</b> <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true">@context.Team</MudText></MudTd>
+        <MudTd DataLabel="Fahrzeug">@context.Fahrzeug</MudTd>
+        <MudTd DataLabel="Schnellste Runde" Style="text-align:right" Class="zeit"><b>@ZeitAnzeige.Runde(context.BestzeitMs)</b></MudTd>
+        <MudTd DataLabel="Abstand" Style="text-align:right" Class="zeit">
+            @if (context.AbstandMs == 0)
+            {
+                <span>–</span>
+            }
+            else
+            {
+                <span>@ZeitAnzeige.Abstand(context.AbstandMs)</span>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (@ZeitAnzeige.Prozent(context.AbstandProzent))</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Ø beste 5" Style="text-align:right" Class="zeit">@ZeitAnzeige.Runde(context.SchnittBeste5Ms)</MudTd>
+        <MudTd DataLabel="Konstanz (σ)" Style="text-align:right" Class="zeit">@ZeitAnzeige.Runde(context.KonstanzMs) s</MudTd>
+        <MudTd DataLabel="Im Fenster" Style="text-align:right">
+            <MudProgressLinear Value="@(context.AnteilImFenster * 100)" Color="Color.Secondary" Rounded="true" Size="Size.Medium" Class="im-fenster">
+                <MudText Typo="Typo.caption">@((context.AnteilImFenster * 100).ToString("0")) %</MudText>
+            </MudProgressLinear>
+        </MudTd>
+    </RowTemplate>
+</MudTable>
+
+<MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">
+    Konstanz: Standardabweichung der gültigen Runden ohne Ausreißer (über 7 % der Bestzeit).
+    Im Fenster: Anteil der Runden höchstens 0,5 s hinter der eigenen Bestzeit.
+</MudText>
+
+<MudGrid Spacing="3" Class="mt-2">
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4 skizze-flaeche">
+            <MudText Typo="Typo.h6">Rundenverlauf</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Diagramm kommt in Meilenstein 3.</MudText>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4 skizze-flaeche">
+            <MudText Typo="Typo.h6">Stint-Vergleich mit Setup-Unterschieden</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Kommt in Meilenstein 3.</MudText>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private string _session = "Rennen";
+    private string _bezug = "Auswahl";
+    private bool _nurMeinTeam;
+
+    private IEnumerable<BeispielRanglistenEintrag> _eintraege =>
+        Beispieldaten.Rangliste.Where(e => !_nurMeinTeam || e.Team == "Team Blau");
+}

@@ -1,0 +1,40 @@
+@* Organisations-Auswahl in der AppBar. Mehrere Organisationen: Menü, eine: nur Name. *@
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+
+@if (OrgAuswahl.Aktuelle is { } aktuell)
+{
+    @if (OrgAuswahl.HatMehrere)
+    {
+        <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Dense="true" AriaLabel="Organisation wählen">
+            <ActivatorContent>
+                <MudButton Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Groups"
+                           EndIcon="@Icons.Material.Filled.ArrowDropDown" Class="org-auswahl">
+                    <span class="org-name">@aktuell.Name</span>
+                </MudButton>
+            </ActivatorContent>
+            <ChildContent>
+                <MudText Typo="Typo.overline" Class="px-4">Organisation</MudText>
+                @foreach (var org in OrgAuswahl.Organisationen.OrderBy(o => o.Name))
+                {
+                    <MudMenuItem OnClick="() => OrgAuswahl.WaehlenAsync(org.Id)"
+                                 Icon="@(org.Id == aktuell.Id ? Icons.Material.Filled.Check : null)">
+                        @org.Name
+                    </MudMenuItem>
+                }
+            </ChildContent>
+        </MudMenu>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="org-name d-none d-sm-flex">@aktuell.Name</MudText>
+    }
+}
+
+@code {
+    protected override void OnInitialized() => OrgAuswahl.Geaendert += BeiAenderung;
+
+    private void BeiAenderung() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiAenderung;
+}

@@ -1,0 +1,143 @@
+@page "/veranstaltungen/{VeranstaltungId:guid}/sessions/{SessionId:guid}"
+
+<PageTitle>Session · Rundenschmiede</PageTitle>
+
+<MudBreadcrumbs Items="_pfad" Class="px-0 pt-0" />
+
+<div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-2">
+    <div>
+        <MudText Typo="Typo.h4">@ArtText(_session.Art)</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@_session.Veranstaltung · @_session.Strecke · @_session.Beginn.ToString("dd.MM.yyyy HH:mm")</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.ContentPaste" Disabled="true">
+        Zeiten einfügen
+    </MudButton>
+</div>
+
+<VorschauHinweis />
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <MudChip T="string" Icon="@Icons.Material.Filled.WbSunny" Variant="Variant.Outlined">@_session.Wetter</MudChip>
+    <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined">Luft @_session.LuftTemperatur °C</MudChip>
+    <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined">Asphalt @_session.AsphaltTemperatur °C</MudChip>
+    <MudChip T="string" Icon="@Icons.Material.Filled.Timer" Color="Color.Secondary" Variant="Variant.Outlined">
+        Feld-Bestzeit <span class="zeit ml-1">@ZeitAnzeige.Runde(_session.FeldBestzeitMs)</span>
+    </MudChip>
+</div>
+@if (!string.IsNullOrEmpty(_session.Notizen))
+{
+    <MudText Typo="Typo.body2" Class="mb-4"><MudIcon Icon="@Icons.Material.Filled.Notes" Size="Size.Small" Class="mr-1" />@_session.Notizen</MudText>
+}
+
+<MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-3" Color="Color.Primary" SliderColor="Color.Secondary">
+    @foreach (var fahrzeug in _session.Fahrzeuge)
+    {
+        var gueltig = fahrzeug.Runden.Where(r => r.Gueltig).ToList();
+        var bestzeit = gueltig.Count > 0 ? gueltig.Min(r => r.ZeitMs) : 0;
+
+        <MudTabPanel Text="@fahrzeug.Fahrzeug" Icon="@Icons.Material.Filled.SportsMotorsports">
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary" Class="mb-3">@fahrzeug.Klasse · @fahrzeug.Runden.Count Runden, davon @gueltig.Count gültig</MudText>
+
+            <MudText Typo="Typo.h6" Class="mb-2">Stints</MudText>
+            <MudGrid Spacing="2" Class="mb-4">
+                @foreach (var stint in fahrzeug.Stints)
+                {
+                    var stintRunden = gueltig.Where(r => r.Nummer >= stint.VonRunde && r.Nummer <= stint.BisRunde).ToList();
+                    <MudItem xs="12" sm="6">
+                        <MudPaper Outlined="true" Class="pa-3 stint-karte">
+                            <div class="d-flex justify-space-between align-center">
+                                <MudText Typo="Typo.subtitle1"><b>Stint @stint.Nummer</b> · @stint.Fahrer</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Runde @stint.VonRunde–@stint.BisRunde</MudText>
+                            </div>
+                            <MudText Typo="Typo.body2">
+                                Beste Runde:
+                                <span class="zeit"><b>@(stintRunden.Count > 0 ? ZeitAnzeige.Runde(stintRunden.Min(r => r.ZeitMs)) : "–")</b></span>
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" Class="mr-1" style="vertical-align:middle" />@stint.SetupHinweis
+                            </MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+
+            <div class="d-flex justify-space-between align-center mb-1">
+                <MudText Typo="Typo.h6">Runden</MudText>
+                <MudSwitch @bind-Value="_nurGueltige" Color="Color.Secondary" Label="Nur gültige" />
+            </div>
+            <MudSimpleTable Dense="true" Hover="true" Striped="true" Elevation="0" Class="runden-tabelle">
+                <thead>
+                    <tr>
+                        <th>Runde</th>
+                        <th>Stint</th>
+                        <th class="text-right">Zeit</th>
+                        <th class="text-right">Δ Bestzeit</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var runde in fahrzeug.Runden.Where(r => !_nurGueltige || r.Gueltig))
+                    {
+                        var stint = fahrzeug.Stints.FirstOrDefault(s => runde.Nummer >= s.VonRunde && runde.Nummer <= s.BisRunde);
+                        var istBest = runde.Gueltig && runde.ZeitMs == bestzeit;
+                        <tr class="@(runde.Gueltig ? "" : "runde-ungueltig") @(istBest ? "runde-best" : "")">
+                            <td>@runde.Nummer</td>
+                            <td>@(stint is null ? "–" : $"{stint.Nummer} · {stint.Fahrer}")</td>
+                            <td class="text-right zeit">
+                                @if (istBest)
+                                {
+                                    <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Secondary" Class="mr-1" style="vertical-align:middle" />
+                                }
+                                @ZeitAnzeige.Runde(runde.ZeitMs)
+                            </td>
+                            <td class="text-right zeit">@(runde.Gueltig ? ZeitAnzeige.Abstand(runde.ZeitMs - bestzeit) : "")</td>
+                            <td>
+                                @if (runde.Gueltig)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">gültig</MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text">ungültig · @GrundText(runde.Grund)</MudChip>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+    }
+</MudTabs>
+
+@code {
+    [Parameter] public Guid VeranstaltungId { get; set; }
+    [Parameter] public Guid SessionId { get; set; }
+
+    // Skizze: immer die Beispiel-Session
+    private readonly BeispielSession _session = Beispieldaten.Session;
+    private bool _nurGueltige;
+
+    private List<BreadcrumbItem> _pfad => new()
+    {
+        new("Veranstaltungen", "veranstaltungen"),
+        new(_session.Veranstaltung, null, disabled: true),
+        new(ArtText(_session.Art), null, disabled: true),
+    };
+
+    private static string ArtText(SessionArt art) => art switch
+    {
+        SessionArt.Training => "Training",
+        SessionArt.Qualifying => "Qualifying",
+        SessionArt.Rennen => "Rennen",
+        _ => art.ToString(),
+    };
+
+    private static string GrundText(UngueltigGrund? grund) => grund switch
+    {
+        UngueltigGrund.Outlap => "Outlap",
+        UngueltigGrund.Box => "Box",
+        UngueltigGrund.Gelb => "Gelb",
+        UngueltigGrund.Dreher => "Dreher",
+        _ => "Sonstiges",
+    };
+}

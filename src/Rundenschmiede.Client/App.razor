@@ -1,6 +1,40 @@
-﻿<Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
-    <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
-        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-    </Found>
-</Router>
+﻿@implements IDisposable
+@inject Darstellung Darstellung
+
+<MudThemeProvider @ref="_themeProvider" Theme="_theme" IsDarkMode="Darstellung.Dunkel" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<CascadingAuthenticationState>
+    <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+                <Authorizing>
+                    <Laden />
+                </Authorizing>
+                <NotAuthorized>
+                    <ZumLogin />
+                </NotAuthorized>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+    </Router>
+</CascadingAuthenticationState>
+
+@code {
+    private readonly MudTheme _theme = RundenschmiedeTheme.Erstellen();
+    private MudThemeProvider _themeProvider = null!;
+
+    protected override void OnInitialized() => Darstellung.Geaendert += BeiAenderung;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Darstellung.InitialisierenAsync(() => _themeProvider.GetSystemDarkModeAsync());
+    }
+
+    private void BeiAenderung() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Darstellung.Geaendert -= BeiAenderung;
+}

@@ -1,0 +1,86 @@
+@page "/"
+@inject AktuellerBenutzer Benutzer
+
+<PageTitle>Start · Rundenschmiede</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-1">Hallo @Benutzer.Daten?.Benutzername</MudText>
+<MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">Deine letzten Rennen und Bestzeiten auf einen Blick.</MudText>
+
+<VorschauHinweis />
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" md="7">
+        <MudCard Elevation="1">
+            <MudCardHeader>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">Meine letzten Veranstaltungen</MudText>
+                </CardHeaderContent>
+                <CardHeaderActions>
+                    <MudButton Href="veranstaltungen" Size="Size.Small" Color="Color.Secondary">Alle</MudButton>
+                </CardHeaderActions>
+            </MudCardHeader>
+            <MudList T="string" Dense="true" Class="pt-0">
+                @foreach (var v in Beispieldaten.Veranstaltungen.Take(4))
+                {
+                    <MudListItem T="string" Href="@VeranstaltungLink(v)" Icon="@FahrzeugIcon(v.Fahrzeugtyp)">
+                        <div class="d-flex justify-space-between align-center gap-2">
+                            <div>
+                                <MudText Typo="Typo.body1">@v.Name</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    @v.Strecke · @v.Von.ToString("dd.MM.yyyy") · @v.Team
+                                </MudText>
+                            </div>
+                            @if (v.MeineBestzeitMs is { } best)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="zeit">@ZeitAnzeige.Runde(best)</MudChip>
+                            }
+                        </div>
+                    </MudListItem>
+                }
+            </MudList>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" md="5">
+        <MudCard Elevation="1">
+            <MudCardHeader>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">Meine Bestzeiten pro Strecke</MudText>
+                </CardHeaderContent>
+            </MudCardHeader>
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>Strecke</th>
+                        <th class="text-right">Bestzeit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Beispieldaten.MeineBestzeiten)
+                    {
+                        <tr>
+                            <td>
+                                <MudText Typo="Typo.body2">@b.Strecke</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@b.Fahrzeug · @b.Datum.ToString("dd.MM.yyyy") · @b.Quelle</MudText>
+                            </td>
+                            <td class="text-right zeit"><b>@ZeitAnzeige.Runde(b.ZeitMs)</b></td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private static string VeranstaltungLink(BeispielVeranstaltung v) =>
+        v.Id == Beispieldaten.WachauringId
+            ? $"veranstaltungen/{v.Id}/sessions/{Beispieldaten.RennenWachauringId}"
+            : "veranstaltungen";
+
+    internal static string FahrzeugIcon(FahrzeugTyp typ) => typ switch
+    {
+        FahrzeugTyp.Auto => Icons.Material.Filled.DirectionsCar,
+        _ => Icons.Material.Filled.SportsMotorsports,
+    };
+}

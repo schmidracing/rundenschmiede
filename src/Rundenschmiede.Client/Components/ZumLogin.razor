@@ -1,0 +1,25 @@
+@* Für NotAuthorized: Nicht angemeldet -> Weiterleitung zum Login (mit Rücksprung). Angemeldet -> Hinweis "kein Zugriff". *@
+@inject NavigationManager Navigation
+
+@if (_angemeldet)
+{
+    <MudAlert Severity="Severity.Warning" Class="ma-4">Für diese Seite fehlt dir die Berechtigung.</MudAlert>
+}
+else
+{
+    <Laden />
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = null!;
+
+    private bool _angemeldet;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var zustand = await AuthState;
+        _angemeldet = zustand.User.Identity?.IsAuthenticated == true;
+        if (!_angemeldet)
+            Navigation.NavigateTo(LoginAdresse.Mit(Navigation.ToBaseRelativePath(Navigation.Uri)), replace: true);
+    }
+}

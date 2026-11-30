@@ -1,0 +1,14 @@
+@* Layout ohne Navigation für Login, Einladung und Passwort zurücksetzen. *@
+@inherits LayoutComponentBase
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIcon Icon="@Icons.Material.Filled.SportsScore" Class="marke-icon mr-2" />
+        <MudText Typo="Typo.h6" Class="marke">Rundenschmiede</MudText>
+    </MudAppBar>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="py-8 px-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
