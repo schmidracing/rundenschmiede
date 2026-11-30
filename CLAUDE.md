@@ -1,0 +1,68 @@
+# Rundenschmiede: Rundenzeiten- und Setup-Logbuch
+
+Website für Kart (Leihkart, eigenes Kart) und Rennauto: Teams verwalten Veranstaltungen, Sessions, Runden, Stints und Setups. Fahrer vergleichen schnellste Runde und Konstanz und führen ein privates Logbuch.
+
+- **Fachliches Konzept:** [Rundenzeiten-Logbuch-Konzept.md](Rundenzeiten-Logbuch-Konzept.md). Das ist die Quelle der Wahrheit für Anforderungen, Rollen und Datenmodell.
+- **Arbeitsplan und Fortschritt:** [docs/ARBEITSPLAN.md](docs/ARBEITSPLAN.md). Nach jedem erledigten Teil abhaken.
+
+## Technik
+
+| Teil | Projekt | Inhalt |
+|---|---|---|
+| Server | `src/Rundenschmiede.Api` | ASP.NET Core Web-API (.NET 10), EF Core + SQLite, Identity (Cookie-Login). Liefert auch den Blazor-Client aus |
+| Client | `src/Rundenschmiede.Client` | Blazor WebAssembly + MudBlazor 9, PWA |
+| Gemeinsam | `src/Rundenschmiede.Shared` | Enums, DTOs (`Dtos/`), reine Rechenlogik (`Auswertung/`, `Import/`), offline im Client nutzbar |
+| Tests | `tests/Rundenschmiede.Tests` | xUnit. `Infrastruktur/TestApp.cs` startet die API mit SQLite-In-Memory |
+
+## Befehle
+
+```bash
+dotnet build                                   # alles bauen
+dotnet test                                    # alle Tests
+dotnet run --project src/Rundenschmiede.Api --launch-profile http   # http://localhost:5012 (API + Client)
+dotnet ef migrations add <Name> -p src/Rundenschmiede.Api -o Data/Migrations   # Migration (lokales Tool, vorher: dotnet tool restore)
+```
+
+Paketversionen: Microsoft.* auf **10.0.15** (11.x braucht .NET 11, das ist nicht installiert). Keine Pakete mit bekannten Sicherheitslücken (NU1903) einchecken.
+
+## Konventionen
+
+**Sprache**
+- Fachbegriffe und Bezeichner **deutsch** wie im Konzept (`Veranstaltung`, `Runde`, `ZeitMs`), in Bezeichnern ohne Umlaute (`Gueltig`, `Oeffentlich`)
+- Oberflächentexte deutsch **mit** Umlauten
+
+**Datenmodell** (`Api/Domain/Entities.cs`, `Api/Data/AppDbContext.cs`)
+- Alle synchronisierten Tabellen erben von `SyncEntity` (Guid-Id, Version, GeaendertAm, Geloescht). Der DbContext setzt Version und Zeit automatisch, `Remove()` wird zu Soft Delete
+- Gelöschte Datensätze filtert ein globaler Query-Filter. Für Sync und Wiederherstellen: `IgnoreQueryFilters()`
+- Zeiten immer als **Millisekunden (int)**. Anzeige über `Zeitformat` in Shared
+- Besitz: Organisation/Team **oder** Benutzer (privates Logbuch). Das private Logbuch sieht **niemand** außer dem Besitzer, auch kein Admin
+- Ändert ein Subagent das Datenmodell, meldet er das. Die Migration legt der Orchestrator an, damit es keine parallelen Migrationen gibt
+
+**API**
+- Controller in `Api/Controllers`, Attribut-Routing, nur DTOs aus `Shared/Dtos` zurückgeben, **nie Entities**
+- Routen:
+  - `/api/auth/*`, `/api/einladungen/*`: Login und Einladungen
+  - `/api/admin/*`: nur Plattform-Admin
+  - `/api/organisationen/{orgId}/*`: Daten einer Organisation
+  - `/api/logbuch/*`: privates Logbuch des eingeloggten Benutzers
+  - `/api/strecken/*`: Strecken
+- Rechte **immer** über den zentralen Berechtigungsdienst prüfen (`Api/Auth/`), nie verstreut im Controller nachbauen. Kein Zugriff: 404, wenn das Objekt fremd ist (Organisationen sehen sich nicht). 403, wenn man es sehen, aber nicht bearbeiten darf
+- Fehler als `ProblemDetails` mit deutscher Meldung
+- Gesperrte Organisation: Mitglieder haben keinen Zugriff mehr
+
+**Client**
+- Seiten in `Pages/<Bereich>/`, wiederverwendbare Teile in `Components/`
+- API-Zugriff nur über typisierte Dienste in `Services/` (z. B. `AuthApi`, `TeamApi`), nicht direkt `HttpClient` in Seiten
+- MudBlazor-Komponenten verwenden. Muss am Handy bedienbar sein (Rundenzeiten an der Strecke)
+- Rechenlogik (Kennzahlen, Stint-Vorschlag, Parser) kommt aus Shared, nicht doppelt implementieren
+
+**Tests**
+- Jede Rechte-Regel und jede Rechenfunktion bekommt Tests
+- API-Tests mit `TestApp` (echte HTTP-Aufrufe, Cookies). Daten über `app.MitDb(...)` vorbereiten
+
+## Zusammenarbeit (Orchestrator und Subagents)
+
+- Arbeit läuft in Teilen laut `docs/ARBEITSPLAN.md`. Jeder Subagent bekommt einen klar abgegrenzten Teil und eigene Dateien
+- **Subagents committen nicht.** Sie melden am Ende die geänderten Dateien und was sie gemacht haben. Der Orchestrator prüft (`dotnet build`, `dotnet test`) und macht **nach jedem Teil einen Commit**
+- Commit-Nachrichten auf Deutsch: Erste Zeile `<Bereich>: <was>`, danach eine Liste der Änderungen
+- Vor einem Commit müssen Build und alle Tests grün sein
