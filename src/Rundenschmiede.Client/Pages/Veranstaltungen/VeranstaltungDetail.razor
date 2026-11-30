@@ -1,0 +1,249 @@
+@page "/veranstaltungen/{VeranstaltungId:guid}"
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject RenndatenApi Api
+@inject NavigationManager Navigation
+@inject IDialogService Dialoge
+@inject IBrowserViewportService Viewport
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_v?.Name ?? "Veranstaltung") · Rundenschmiede</PageTitle>
+
+<MudBreadcrumbs Items="Pfad" Class="px-0 pt-0" />
+
+@if (_laden)
+{
+    <Laden />
+}
+else if (_fehler is not null || _v is null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@(_fehler ?? "Die Veranstaltung wurde nicht gefunden.")</MudAlert>
+    <MudButton Variant="Variant.Outlined" Href="veranstaltungen">Zur Übersicht</MudButton>
+}
+else
+{
+    <div class="d-flex flex-wrap justify-space-between align-start gap-2 mb-3">
+        <div>
+            <MudText Typo="Typo.h4">@_v.Name</MudText>
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="d-flex flex-wrap align-center gap-2">
+                <span class="zeit">@RennAnzeige.Zeitraum(_v.Von, _v.Bis)</span>
+                <span>·</span>
+                <span><MudIcon Icon="@Icons.Material.Filled.Place" Size="Size.Small" Style="vertical-align:middle" /> @_v.StreckeName</span>
+                <span>·</span>
+                <span class="d-inline-flex align-center gap-1">
+                    <span class="farbe-punkt" style="background-color:@(_v.TeamFarbe ?? "transparent")"></span>@_v.TeamName
+                </span>
+            </MudText>
+        </div>
+        @if (_v.DarfBearbeiten)
+        {
+            <div class="d-flex gap-1">
+                <MudTooltip Text="Veranstaltung ändern">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="AendernAsync" aria-label="Veranstaltung ändern" />
+                </MudTooltip>
+                <MudTooltip Text="Veranstaltung löschen">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="LoeschenAsync" aria-label="Veranstaltung löschen" />
+                </MudTooltip>
+            </div>
+        }
+    </div>
+
+    <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-2">
+        <MudText Typo="Typo.h5">Sessions</MudText>
+        @if (_v.DarfBearbeiten)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" Size="Size.Large"
+                       OnClick="SessionAnlegenAsync">Neue Session</MudButton>
+        }
+    </div>
+
+    @if (_v.Sessions.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">
+            Noch keine Sessions. @(_v.DarfBearbeiten ? "Lege Training, Qualifying oder Rennen an und trage danach die Zeiten ein." : "")
+        </MudAlert>
+    }
+
+    <MudStack Spacing="2">
+        @foreach (var s in _v.Sessions)
+        {
+            <MudPaper Outlined="true" Class="pa-3 session-karte cursor-pointer" @onclick="() => Oeffnen(s)">
+                <div class="d-flex align-center gap-2">
+                    <MudChip T="string" Size="Size.Small" Color="ArtFarbe(s.Art)" Class="ma-0">@RennAnzeige.Art(s.Art)</MudChip>
+                    <div class="flex-grow-1" style="min-width:0">
+                        <MudText Typo="Typo.subtitle1" Class="text-truncate"><b>@(s.Name ?? RennAnzeige.Art(s.Art))</b></MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @Anzeige.DatumZeit(s.Datum) · @s.AnzahlFahrzeuge @(s.AnzahlFahrzeuge == 1 ? "Fahrzeug" : "Fahrzeuge") · @s.AnzahlRunden Runden
+                            @if (s.FeldBestzeitMs is { } f)
+                            {
+                                <span> · Feld-Bestzeit <span class="zeit">@Zeitformat.Formatieren(f)</span></span>
+                            }
+                        </MudText>
+                    </div>
+                    @if (_v.DarfBearbeiten)
+                    {
+                        <div class="d-flex" @onclick:stopPropagation="true">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => SessionAendernAsync(s)" aria-label="Session ändern" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => SessionLoeschenAsync(s)"
+                                           aria-label="Session löschen" />
+                        </div>
+                    }
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Color="Color.Secondary" />
+                </div>
+            </MudPaper>
+        }
+    </MudStack>
+}
+
+@code {
+    [Parameter] public Guid VeranstaltungId { get; set; }
+
+    private VeranstaltungDto? _v;
+    private bool _laden = true;
+    private string? _fehler;
+    private Guid? _geladeneOrg;
+
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+
+    private List<BreadcrumbItem> Pfad =>
+    [
+        new("Veranstaltungen", "veranstaltungen"),
+        new(_v?.Name ?? "…", null, disabled: true),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+    }
+
+    protected override async Task OnParametersSetAsync() => await LadenAsync();
+
+    private void BeiOrgWechsel()
+    {
+        // Andere Organisation: diese Veranstaltung gehört nicht dazu, zurück zur Liste
+        if (_geladeneOrg is not null && OrgAuswahl.AktuelleId != _geladeneOrg)
+            InvokeAsync(() => Navigation.NavigateTo("veranstaltungen"));
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    private async Task LadenAsync(bool mitSpinner = true)
+    {
+        if (OrgAuswahl.AktuelleId is not { } orgId)
+        {
+            _laden = false;
+            _fehler = "Keine Organisation gewählt.";
+            return;
+        }
+
+        if (mitSpinner)
+            _laden = true;
+        var ergebnis = await Api.VeranstaltungAsync(orgId, VeranstaltungId);
+        _geladeneOrg = orgId;
+        _fehler = ergebnis.Status == System.Net.HttpStatusCode.NotFound
+            ? "Die Veranstaltung gibt es nicht oder du darfst sie nicht sehen."
+            : ergebnis.Fehler;
+        _v = ergebnis.Wert;
+        _laden = false;
+    }
+
+    private static Color ArtFarbe(SessionArt art) => art switch
+    {
+        SessionArt.Rennen => Color.Secondary,
+        SessionArt.Qualifying => Color.Info,
+        _ => Color.Default,
+    };
+
+    private void Oeffnen(SessionKurzDto s) => Navigation.NavigateTo($"veranstaltungen/{VeranstaltungId}/sessions/{s.Id}");
+
+    private async Task AendernAsync()
+    {
+        var parameter = new DialogParameters<VeranstaltungDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.Veranstaltung, _v },
+        };
+        var dialog = await Dialoge.ShowAsync<VeranstaltungDialog>("Veranstaltung ändern", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<VeranstaltungDto>(dialog) is not { } neu)
+            return;
+        _v = neu;
+        Snackbar.Add("Veranstaltung gespeichert.", Severity.Success);
+    }
+
+    private async Task LoeschenAsync()
+    {
+        if (_v is null || !await DialogStandard.BestaetigenAsync(Dialoge, "Veranstaltung löschen?",
+                $"„{_v.Name}“ wird mit allen Sessions, Runden, Stints und Setups gelöscht.", "Löschen"))
+            return;
+
+        var ergebnis = await Api.VeranstaltungLoeschenAsync(OrgId, _v.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+        Snackbar.Add($"Veranstaltung „{_v.Name}“ gelöscht.", Severity.Success);
+        Navigation.NavigateTo("veranstaltungen");
+    }
+
+    private async Task SessionAnlegenAsync()
+    {
+        // Typische Reihenfolge: Training → Qualifying → Rennen
+        var naechsteArt = _v!.Sessions.Count == 0 ? SessionArt.Training
+            : (SessionArt)Math.Min((int)_v.Sessions.Max(s => s.Art) + 1, (int)SessionArt.Rennen);
+        var parameter = new DialogParameters<SessionDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.VeranstaltungId, VeranstaltungId },
+            { x => x.StandardDatum, Anzeige.Heute >= _v.Von && Anzeige.Heute <= _v.Bis ? Anzeige.Heute : _v.Von },
+            { x => x.StandardArt, naechsteArt },
+        };
+        var dialog = await Dialoge.ShowAsync<SessionDialog>("Neue Session", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<SessionDetailDto>(dialog) is not { } neu)
+            return;
+
+        Snackbar.Add("Session angelegt.", Severity.Success);
+        Navigation.NavigateTo($"veranstaltungen/{VeranstaltungId}/sessions/{neu.Id}");
+    }
+
+    private async Task SessionAendernAsync(SessionKurzDto s)
+    {
+        // Für Wetter, Temperaturen und Notizen die ganze Session laden
+        var detail = await Api.SessionAsync(OrgId, VeranstaltungId, s.Id);
+        if (!detail.Erfolgreich)
+        {
+            Snackbar.Add(detail.Fehler!, Severity.Error);
+            return;
+        }
+
+        var parameter = new DialogParameters<SessionDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.VeranstaltungId, VeranstaltungId },
+            { x => x.Session, detail.Wert },
+        };
+        var dialog = await Dialoge.ShowAsync<SessionDialog>("Session ändern", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<SessionDetailDto>(dialog) is null)
+            return;
+
+        Snackbar.Add("Session gespeichert.", Severity.Success);
+        await LadenAsync(mitSpinner: false);
+    }
+
+    private async Task SessionLoeschenAsync(SessionKurzDto s)
+    {
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Session löschen?",
+                $"„{RennAnzeige.SessionTitel(s.Art, s.Name)}“ wird mit allen Fahrzeugen, Runden, Stints und Setups gelöscht.", "Löschen"))
+            return;
+
+        var ergebnis = await Api.SessionLoeschenAsync(OrgId, VeranstaltungId, s.Id);
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+        Snackbar.Add("Session gelöscht.", Severity.Success);
+        await LadenAsync(mitSpinner: false);
+    }
+}

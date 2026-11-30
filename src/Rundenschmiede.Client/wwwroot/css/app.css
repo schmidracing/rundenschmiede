@@ -218,3 +218,97 @@ code {
 .text-break {
     word-break: break-word;
 }
+
+/* ---------- Renndaten ---------- */
+
+.session-karte:hover {
+    background-color: var(--mud-palette-action-default-hover);
+}
+
+/* Kennzahlen als Kacheln, am Handy zwei pro Zeile */
+.kennzahlen {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+}
+
+.kennzahl {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+}
+
+.kennzahl-titel {
+    font-size: 0.75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.kennzahl-wert {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.kennzahl-info {
+    font-size: 0.75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.kennzahlen-kompakt {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 4px;
+}
+
+.kennzahlen-kompakt .kennzahl {
+    padding: 4px 8px;
+    border: none;
+    background-color: var(--mud-palette-background-gray);
+}
+
+.kennzahlen-kompakt .kennzahl-wert {
+    font-size: 1rem;
+}
+
+/* Rundentabelle: große Tippflächen, Status-Chip gut treffbar */
+.runden-tabelle td {
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+}
+
+.status-chip {
+    min-height: 32px;
+    cursor: pointer;
+}
+
+.vorschau-tabelle td {
+    vertical-align: top;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+}
+
+.vorschau-tabelle .status-chip {
+    min-height: 40px;
+}
+
+@media (max-width: 599.98px) {
+    .runden-tabelle th, .runden-tabelle td {
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
+}
+
+/* Setup: Unterschied zum vorherigen Stint bzw. ungespeicherte Änderung */
+.setup-anders .mud-input-outlined-border {
+    border-color: var(--mud-palette-warning) !important;
+    border-width: 2px !important;
+}
+
+.setup-anders .mud-input-helper-text {
+    color: var(--mud-palette-warning-darken);
+}
+
+.setup-geaendert .mud-input-outlined-border {
+    border-color: var(--mud-palette-info) !important;
+    border-width: 2px !important;
+}

@@ -1,0 +1,135 @@
+@* Veranstaltung anlegen (Team, Name, Strecke, Von/Bis) oder ändern (Team bleibt). *@
+@inject RenndatenApi Api
+@inject StammdatenApi Stammdaten
+
+<MudDialog>
+    <DialogContent>
+        @if (_strecken is null)
+        {
+            <Laden />
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                @if (Veranstaltung is null)
+                {
+                    <MudSelect T="Guid" @bind-Value="_teamId" Label="Team" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter">
+                        @foreach (var team in Teams)
+                        {
+                            <MudSelectItem T="Guid" Value="team.Id">@team.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">Team: <b>@Veranstaltung.TeamName</b> (kann nicht geändert werden)</MudText>
+                }
+
+                <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Outlined" Immediate="true" MaxLength="200"
+                              Placeholder="z. B. Rennwochenende Wachauring" />
+
+                <MudSelect T="Guid" @bind-Value="_streckeId" Label="Strecke" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter"
+                           HelperText="Nur offizielle Strecken.">
+                    @foreach (var s in _strecken)
+                    {
+                        <MudSelectItem T="Guid" Value="s.Id">@StreckeText(s)</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <div class="d-flex flex-wrap gap-3">
+                    <MudDatePicker Date="_von" DateChanged="VonGeaendert" Label="Von" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined"
+                                   PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" Style="min-width:150px" Class="flex-1" />
+                    <MudDatePicker @bind-Date="_bis" Label="Bis" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined"
+                                   PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" Style="min-width:150px" Class="flex-1" />
+                </div>
+
+                @if (_fehler is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft || _strecken is null" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Veranstaltung is null ? "Anlegen" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid OrganisationId { get; set; }
+
+    /// <summary>Teams, für die man anlegen darf (nur beim Anlegen).</summary>
+    [Parameter] public IReadOnlyList<TeamDto> Teams { get; set; } = [];
+
+    [Parameter] public Guid? StandardTeamId { get; set; }
+
+    /// <summary>Bestehende Veranstaltung zum Ändern, null zum Anlegen.</summary>
+    [Parameter] public VeranstaltungDto? Veranstaltung { get; set; }
+
+    private List<StreckeDto>? _strecken;
+    private Guid _teamId;
+    private string _name = "";
+    private Guid _streckeId;
+    private DateTime? _von;
+    private DateTime? _bis;
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var heute = Anzeige.Heute.ToDateTime(TimeOnly.MinValue);
+        _teamId = StandardTeamId is { } t && Teams.Any(x => x.Id == t) ? t : Teams.FirstOrDefault()?.Id ?? Guid.Empty;
+        _name = Veranstaltung?.Name ?? "";
+        _streckeId = Veranstaltung?.StreckeId ?? Guid.Empty;
+        _von = Veranstaltung?.Von.ToDateTime(TimeOnly.MinValue) ?? heute;
+        _bis = Veranstaltung?.Bis.ToDateTime(TimeOnly.MinValue) ?? heute;
+
+        var strecken = await Stammdaten.StreckenAsync();
+        _fehler = strecken.Fehler;
+        _strecken = (strecken.Wert ?? []).Where(s => s.Offiziell || s.Id == Veranstaltung?.StreckeId).ToList();
+    }
+
+    private static string StreckeText(StreckeDto s) =>
+        string.Join(" · ", new[] { s.Name, s.Variante, s.Ort }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    private void VonGeaendert(DateTime? von)
+    {
+        _von = von;
+        // Eintägige Veranstaltungen sind die Regel: Bis zieht mit, wenn es sonst davor läge
+        if (von is { } v && (_bis is null || _bis < v))
+            _bis = v;
+    }
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = (Veranstaltung is null && _teamId == Guid.Empty ? "Bitte ein Team wählen." : null)
+                  ?? Eingabe.Pflicht(_name, "Bitte einen Namen angeben.")
+                  ?? (_streckeId == Guid.Empty ? "Bitte eine Strecke wählen." : null)
+                  ?? (_von is null || _bis is null ? "Bitte Von und Bis angeben." : null)
+                  ?? (_bis < _von ? "„Bis“ darf nicht vor „Von“ liegen." : null);
+        if (_fehler is not null)
+            return;
+
+        _laeuft = true;
+        var von = DateOnly.FromDateTime(_von!.Value);
+        var bis = DateOnly.FromDateTime(_bis!.Value);
+        var ergebnis = Veranstaltung is null
+            ? await Api.VeranstaltungAnlegenAsync(OrganisationId, new VeranstaltungAnlegenAnfrage(_teamId, _name.Trim(), _streckeId, von, bis))
+            : await Api.VeranstaltungAendernAsync(OrganisationId, Veranstaltung.Id, new VeranstaltungAendernAnfrage(_name.Trim(), _streckeId, von, bis));
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+}

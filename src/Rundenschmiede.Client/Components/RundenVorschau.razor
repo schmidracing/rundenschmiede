@@ -1,0 +1,336 @@
+@* Zeiten einfügen (Konzept Kap. 6): Alle Import-Wege landen in derselben Vorschau.
+   Schritt 1: Text einfügen (weitere Quellen wie CSV, Speedhive, Foto über WeitereQuellen bzw. VorschauErstellenAsync)
+   Schritt 2: Vorschau prüfen: Fehler, ungültige Runden, Zeiten korrigieren, Stints einteilen, Fahrer wählen
+   Schritt 3: Speichern (PUT runden mit Stints, ersetzt alle Runden des Fahrzeugs) *@
+@using Rundenschmiede.Shared.Auswertung
+@inject RenndatenApi Api
+@inject IDialogService Dialoge
+
+@if (_vorschau is null)
+{
+    <MudStack Spacing="3">
+        @if (BisherigeRunden > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">
+                Dieses Fahrzeug hat schon @BisherigeRunden Runden. Beim Speichern werden alle Runden und Stints ersetzt.
+            </MudAlert>
+        }
+        <MudTextField @bind-Value="_text" Label="Zeiten einfügen (eine pro Zeile)" Variant="Variant.Outlined" Lines="10"
+                      Sizing="InputSizing.Auto" MaxLines="20" Class="zeit"
+                      Placeholder="@("55.430\n48.402\n1:02.310\n…")"
+                      HelperText="Auch mit Rundennummer („1;48.402“) oder als CSV mit Kopfzeile. Leere Zeilen werden ignoriert." />
+        @WeitereQuellen
+        @if (_fehler is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+        }
+        <div class="d-flex flex-wrap justify-end gap-2">
+            @if (OnAbbrechen.HasDelegate)
+            {
+                <MudButton OnClick="() => OnAbbrechen.InvokeAsync()" Size="Size.Large">Abbrechen</MudButton>
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Large" EndIcon="@Icons.Material.Filled.ArrowForward"
+                       Disabled="_laeuft || string.IsNullOrWhiteSpace(_text)" OnClick="TextPruefenAsync">
+                @if (_laeuft)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                Vorschau
+            </MudButton>
+        </div>
+    </MudStack>
+}
+else
+{
+    var kennzahlen = Kennzahlen.Berechne(_runden.Where(r => r.ZeitMs is not null).Select(r => new RundenDaten(r.Nummer, r.ZeitMs!.Value, r.Gueltig)));
+    var rundennummern = _runden.Select(r => r.Nummer).ToList();
+    var sortiert = _stints.OrderBy(s => s.Von).ToList();
+
+    <MudStack Spacing="3">
+        @if (_vorschau.Fehler.Count > 0)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">
+                <b>@_vorschau.Fehler.Count @(_vorschau.Fehler.Count == 1 ? "Zeile wurde" : "Zeilen wurden") nicht übernommen:</b>
+                <ul class="mb-0 pl-4">
+                    @foreach (var f in _vorschau.Fehler)
+                    {
+                        <li>Zeile @f.Zeile: „@f.Text“ – @f.Grund</li>
+                    }
+                </ul>
+                @if (_text is not null)
+                {
+                    <span>Zum Korrigieren zurück zum Text gehen.</span>
+                }
+            </MudAlert>
+        }
+        @foreach (var hinweis in _vorschau.Hinweise)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">@hinweis</MudAlert>
+        }
+        @if (BisherigeRunden > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">Beim Speichern werden die bisherigen @BisherigeRunden Runden und alle Stints ersetzt.</MudAlert>
+        }
+
+        @if (_runden.Count == 0)
+        {
+            <MudAlert Severity="Severity.Warning">Es wurde keine Runde gelesen.</MudAlert>
+        }
+        else
+        {
+            <KennzahlenAnzeige Kennzahlen="kennzahlen" Kompakt="true" />
+
+            <div>
+                <MudText Typo="Typo.h6">Stints und Fahrer</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                    @(_vorschau.BoxenRunden.Count > 0
+                        ? $"Vorschlag anhand der Boxenrunde{(_vorschau.BoxenRunden.Count > 1 ? "n" : "")} {string.Join(", ", _vorschau.BoxenRunden)}."
+                        : "Keine Boxenrunde erkannt.") Passe die Grenzen bei Bedarf an.
+                </MudText>
+                <StintEinteilung Stints="_stints" Rundennummern="rundennummern" Mitglieder="Mitglieder" Info="StintInfo"
+                                 Geaendert="StateHasChanged" />
+            </div>
+
+            <div>
+                <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-1">
+                    <MudText Typo="Typo.h6">Runden (@_runden.Count, davon @_runden.Count(r => !r.Gueltig) ungültig)</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                    Status antippen schaltet gültig/ungültig. Zeiten lassen sich direkt korrigieren.
+                </MudText>
+                <MudSimpleTable Dense="true" Elevation="0" Outlined="true" Class="runden-tabelle vorschau-tabelle">
+                    <thead>
+                        <tr>
+                            <th>Nr.</th>
+                            <th>Zeit</th>
+                            <th class="d-none d-sm-table-cell">Stint</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _runden)
+                        {
+                            var stintIndex = StintEinteilungLogik.StintIndex(sortiert, r.Nummer);
+                            var istBest = r.Gueltig && r.Nummer == kennzahlen.SchnellsteRunde;
+                            <tr class="@(r.Gueltig ? "" : "runde-ungueltig") @(istBest ? "runde-best" : "")" @key="r.Nummer">
+                                <td>
+                                    @r.Nummer
+                                    @if (stintIndex >= 0 && sortiert[stintIndex].Von == r.Nummer && stintIndex > 0)
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Filled.FlagCircle" Size="Size.Small" Color="Color.Secondary"
+                                                 Style="vertical-align:middle" title="Beginn eines neuen Stints" />
+                                    }
+                                </td>
+                                <td style="min-width:110px; max-width:140px">
+                                    <MudTextField T="string" Value="r.ZeitText" ValueChanged="t => ZeitGeaendert(r, t)" Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense" InputMode="@(InputMode.@decimal)" Class="zeit mt-0"
+                                                  Error="r.ZeitMs is null" ErrorText="Zeit nicht lesbar"
+                                                  aria-label="@($"Zeit Runde {r.Nummer}")" />
+                                </td>
+                                <td class="d-none d-sm-table-cell">@(stintIndex >= 0 ? $"Stint {stintIndex + 1}" : "–")</td>
+                                <td>
+                                    <div class="d-flex flex-wrap align-center gap-1">
+                                        <MudChip T="string" Size="Size.Medium" Variant="Variant.Text" OnClick="() => Umschalten(r)"
+                                                 Color="@(r.Gueltig ? Color.Success : Color.Error)" Class="ma-0 status-chip"
+                                                 Icon="@(r.Gueltig ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Block)">
+                                            @(r.Gueltig ? "gültig" : "ungültig")
+                                        </MudChip>
+                                        @if (!r.Gueltig)
+                                        {
+                                            <MudSelect T="UngueltigGrund" Value="r.Grund ?? UngueltigGrund.Sonstiges"
+                                                       ValueChanged="g => { r.Grund = g; r.Vorgeschlagen = false; }"
+                                                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="mt-0"
+                                                       Style="max-width:130px" AnchorOrigin="Origin.BottomCenter" aria-label="Grund">
+                                                @foreach (var g in RennAnzeige.Gruende)
+                                                {
+                                                    <MudSelectItem T="UngueltigGrund" Value="g">@RennAnzeige.Grund(g)</MudSelectItem>
+                                                }
+                                            </MudSelect>
+                                        }
+                                        @if (r.Vorgeschlagen)
+                                        {
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">Vorschlag</MudText>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+        }
+
+        @if (_fehler is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+        }
+
+        <div class="d-flex flex-wrap justify-space-between gap-2">
+            <MudButton StartIcon="@Icons.Material.Filled.ArrowBack" Size="Size.Large" OnClick="Zurueck">Zurück</MudButton>
+            <div class="d-flex flex-wrap gap-2">
+                @if (OnAbbrechen.HasDelegate)
+                {
+                    <MudButton OnClick="() => OnAbbrechen.InvokeAsync()" Size="Size.Large">Abbrechen</MudButton>
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Large" StartIcon="@Icons.Material.Filled.Save"
+                           Disabled="_laeuft || _runden.Count == 0" OnClick="SpeichernAsync">
+                    @if (_laeuft)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    }
+                    @(_runden.Count) Runden speichern
+                </MudButton>
+            </div>
+        </div>
+    </MudStack>
+}
+
+@code {
+    /// <summary>Fahrzeug in der Session, für das die Runden gelesen und gespeichert werden.</summary>
+    [Parameter, EditorRequired] public SessionFahrzeugPfad Pfad { get; set; } = null!;
+
+    /// <summary>Mitglieder der Organisation für die Fahrer-Auswahl je Stint.</summary>
+    [Parameter] public IReadOnlyList<MitgliedDto> Mitglieder { get; set; } = [];
+
+    /// <summary>Anzahl schon gespeicherter Runden. Größer 0: vor dem Ersetzen warnen.</summary>
+    [Parameter] public int BisherigeRunden { get; set; }
+
+    /// <summary>Vorschlag für den Fahrer aller Stints (z. B. der bisherige Fahrer).</summary>
+    [Parameter] public Guid? StandardFahrerId { get; set; }
+
+    /// <summary>
+    /// Optional: gleich mit dieser Anfrage starten (z. B. Rundenliste aus Speedhive oder OCR). Schritt 1 wird dann übersprungen.
+    /// </summary>
+    [Parameter] public RundenVorschauAnfrage? Anfrage { get; set; }
+
+    /// <summary>Weitere Eingabewege unter dem Textfeld (CSV-Upload, Speedhive, Foto). Rufen <see cref="VorschauErstellenAsync"/> auf.</summary>
+    [Parameter] public RenderFragment? WeitereQuellen { get; set; }
+
+    /// <summary>Nach dem Speichern, mit dem aktualisierten Fahrzeug.</summary>
+    [Parameter] public EventCallback<SessionFahrzeugDto> OnGespeichert { get; set; }
+
+    [Parameter] public EventCallback OnAbbrechen { get; set; }
+
+    private sealed class VorschauZeile
+    {
+        public int Nummer { get; init; }
+        public int Zeile { get; init; }
+        public string ZeitText { get; set; } = "";
+        public int? ZeitMs { get; set; }
+        public bool Gueltig { get; set; }
+        public UngueltigGrund? Grund { get; set; }
+        public bool Vorgeschlagen { get; set; }
+    }
+
+    private string? _text;
+    private RundenVorschauDto? _vorschau;
+    private List<VorschauZeile> _runden = [];
+    private List<StintZeile> _stints = [];
+    private string? _fehler;
+    private bool _laeuft;
+    private bool _anfrageGestartet;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Anfrage is not null && !_anfrageGestartet)
+        {
+            _anfrageGestartet = true;
+            _text = Anfrage.Text;
+            await VorschauErstellenAsync(Anfrage);
+        }
+    }
+
+    /// <summary>
+    /// Erstellt die Vorschau aus Text oder Rundenliste und wechselt zu Schritt 2.
+    /// Für weitere Import-Wege (CSV-Datei, Speedhive, OCR): Anfrage mit Text oder Runden übergeben.
+    /// </summary>
+    public async Task VorschauErstellenAsync(RundenVorschauAnfrage anfrage)
+    {
+        _laeuft = true;
+        _fehler = null;
+        StateHasChanged();
+        var ergebnis = await Api.RundenVorschauAsync(Pfad, anfrage);
+        _laeuft = false;
+
+        if (!ergebnis.Erfolgreich)
+        {
+            _fehler = ergebnis.Fehler;
+            StateHasChanged();
+            return;
+        }
+
+        var v = ergebnis.Wert!;
+        _vorschau = v;
+        _runden = v.Runden.Select(r => new VorschauZeile
+        {
+            Nummer = r.Nummer,
+            Zeile = r.Zeile,
+            ZeitMs = r.ZeitMs,
+            ZeitText = Zeitformat.Formatieren(r.ZeitMs),
+            Gueltig = r.Gueltig,
+            Grund = r.Grund,
+            Vorgeschlagen = r.Vorgeschlagen,
+        }).ToList();
+        _stints = v.Stints.Select(s => new StintZeile { Von = s.VonRunde, Bis = s.BisRunde, FahrerId = StandardFahrerId }).ToList();
+        StateHasChanged();
+    }
+
+    private Task TextPruefenAsync() => VorschauErstellenAsync(new RundenVorschauAnfrage(_text));
+
+    private void Zurueck()
+    {
+        _vorschau = null;
+        _fehler = null;
+    }
+
+    private static void ZeitGeaendert(VorschauZeile r, string text)
+    {
+        r.ZeitText = text;
+        r.ZeitMs = Zeitformat.Parse(text);
+    }
+
+    private static void Umschalten(VorschauZeile r)
+    {
+        r.Gueltig = !r.Gueltig;
+        r.Grund = r.Gueltig ? null : r.Grund ?? UngueltigGrund.Sonstiges;
+        r.Vorgeschlagen = false;
+    }
+
+    private string? StintInfo(StintZeile s)
+    {
+        var runden = _runden.Where(r => r.Nummer >= s.Von && r.Nummer <= s.Bis).ToList();
+        var gueltig = runden.Where(r => r.Gueltig && r.ZeitMs is not null).ToList();
+        var text = $"Runde {s.Von}–{s.Bis} · {runden.Count} Runden";
+        return gueltig.Count > 0 ? $"{text} · Beste {Zeitformat.Formatieren(gueltig.Min(r => r.ZeitMs!.Value))}" : text;
+    }
+
+    private async Task SpeichernAsync()
+    {
+        var nichtLesbar = _runden.Where(r => r.ZeitMs is null).Select(r => r.Nummer).ToList();
+        _fehler = nichtLesbar.Count > 0
+            ? $"Zeit nicht lesbar in Runde {string.Join(", ", nichtLesbar)}. Bitte korrigieren (z. B. 1:02.345 oder 62,345)."
+            : StintEinteilungLogik.Pruefen(_stints, _runden.Select(r => r.Nummer).ToList());
+        if (_fehler is not null)
+            return;
+
+        if (BisherigeRunden > 0 && !await DialogStandard.BestaetigenAsync(Dialoge, "Runden ersetzen?",
+                $"Die bisherigen {BisherigeRunden} Runden und alle Stints dieses Fahrzeugs werden durch {_runden.Count} neue Runden ersetzt. " +
+                "Setups bisheriger Stints gehen dabei verloren.", "Ersetzen"))
+            return;
+
+        var anfrage = new RundenSpeichernAnfrage(
+            _runden.Select(r => new RundeEingabeDto(r.Nummer, r.ZeitMs!.Value, r.Gueltig, r.Gueltig ? null : r.Grund ?? UngueltigGrund.Sonstiges)).ToList(),
+            _stints.OrderBy(s => s.Von).Select(s => new StintEingabeDto(null, s.Von, s.Bis, s.FahrerId, s.Notizen)).ToList());
+
+        _laeuft = true;
+        var ergebnis = await Api.RundenSpeichernAsync(Pfad, anfrage);
+        _laeuft = false;
+
+        if (!ergebnis.Erfolgreich)
+        {
+            _fehler = ergebnis.Fehler;
+            return;
+        }
+        await OnGespeichert.InvokeAsync(ergebnis.Wert!);
+    }
+}

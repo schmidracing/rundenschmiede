@@ -1,0 +1,32 @@
+@* Setup eines Stints im Dialog (am Handy im Vollbild). Ergebnis true, wenn etwas gespeichert wurde. *@
+
+<MudDialog>
+    <DialogContent>
+        <StintSetupEditor Pfad="Pfad" StintId="StintId" FahrzeugId="FahrzeugId" FahrzeugTyp="FahrzeugTyp"
+                          DarfBearbeiten="DarfBearbeiten" StintsDerSession="StintsDerSession" OnGespeichert="() => _gespeichert = true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Schliessen" Size="Size.Large">Schließen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SessionFahrzeugPfad Pfad { get; set; } = null!;
+    [Parameter, EditorRequired] public Guid StintId { get; set; }
+    [Parameter, EditorRequired] public Guid FahrzeugId { get; set; }
+    [Parameter, EditorRequired] public FahrzeugTyp FahrzeugTyp { get; set; }
+    [Parameter] public bool DarfBearbeiten { get; set; }
+    [Parameter] public IReadOnlyList<StintDto> StintsDerSession { get; set; } = [];
+
+    private bool _gespeichert;
+
+    private void Schliessen()
+    {
+        if (_gespeichert)
+            MudDialog.Close(DialogResult.Ok(true));
+        else
+            MudDialog.Cancel();
+    }
+}

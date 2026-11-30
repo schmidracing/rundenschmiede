@@ -1,143 +1,523 @@
 @page "/veranstaltungen/{VeranstaltungId:guid}/sessions/{SessionId:guid}"
+@using Rundenschmiede.Shared.Auswertung
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject RenndatenApi Api
+@inject OrganisationApi OrgApi
+@inject NavigationManager Navigation
+@inject IDialogService Dialoge
+@inject IBrowserViewportService Viewport
+@inject ISnackbar Snackbar
 
-<PageTitle>Session · Rundenschmiede</PageTitle>
+<PageTitle>@(_session is null ? "Session" : RennAnzeige.SessionTitel(_session.Art, _session.Name)) · Rundenschmiede</PageTitle>
 
-<MudBreadcrumbs Items="_pfad" Class="px-0 pt-0" />
+<MudBreadcrumbs Items="Pfad" Class="px-0 pt-0" />
 
-<div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-2">
-    <div>
-        <MudText Typo="Typo.h4">@ArtText(_session.Art)</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">@_session.Veranstaltung · @_session.Strecke · @_session.Beginn.ToString("dd.MM.yyyy HH:mm")</MudText>
-    </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.ContentPaste" Disabled="true">
-        Zeiten einfügen
-    </MudButton>
-</div>
-
-<VorschauHinweis />
-
-<div class="d-flex flex-wrap gap-2 mb-4">
-    <MudChip T="string" Icon="@Icons.Material.Filled.WbSunny" Variant="Variant.Outlined">@_session.Wetter</MudChip>
-    <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined">Luft @_session.LuftTemperatur °C</MudChip>
-    <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined">Asphalt @_session.AsphaltTemperatur °C</MudChip>
-    <MudChip T="string" Icon="@Icons.Material.Filled.Timer" Color="Color.Secondary" Variant="Variant.Outlined">
-        Feld-Bestzeit <span class="zeit ml-1">@Zeitformat.Formatieren(_session.FeldBestzeitMs)</span>
-    </MudChip>
-</div>
-@if (!string.IsNullOrEmpty(_session.Notizen))
+@if (_laden)
 {
-    <MudText Typo="Typo.body2" Class="mb-4"><MudIcon Icon="@Icons.Material.Filled.Notes" Size="Size.Small" Class="mr-1" />@_session.Notizen</MudText>
+    <Laden />
 }
+else if (_fehler is not null || _session is null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@(_fehler ?? "Die Session wurde nicht gefunden.")</MudAlert>
+    <MudButton Variant="Variant.Outlined" Href="@($"veranstaltungen/{VeranstaltungId}")">Zur Veranstaltung</MudButton>
+}
+else
+{
+    <div class="d-flex flex-wrap justify-space-between align-start gap-2 mb-2">
+        <div>
+            <MudText Typo="Typo.h4">@RennAnzeige.SessionTitel(_session.Art, _session.Name)</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                @_veranstaltung?.Name · @_veranstaltung?.StreckeName · @Anzeige.DatumZeit(_session.Datum)
+            </MudText>
+        </div>
+        @if (_session.DarfBearbeiten)
+        {
+            <MudTooltip Text="Session ändern">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="SessionAendernAsync" aria-label="Session ändern" />
+            </MudTooltip>
+        }
+    </div>
 
-<MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-3" Color="Color.Primary" SliderColor="Color.Secondary">
-    @foreach (var fahrzeug in _session.Fahrzeuge)
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @if (!string.IsNullOrWhiteSpace(_session.Wetter))
+        {
+            <MudChip T="string" Icon="@Icons.Material.Filled.WbSunny" Variant="Variant.Outlined" Class="ma-0">@_session.Wetter</MudChip>
+        }
+        @if (_session.LuftTemperatur is { } luft)
+        {
+            <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined" Class="ma-0">Luft @RennAnzeige.Zahl(luft) °C</MudChip>
+        }
+        @if (_session.AsphaltTemperatur is { } asphalt)
+        {
+            <MudChip T="string" Icon="@Icons.Material.Filled.Thermostat" Variant="Variant.Outlined" Class="ma-0">Asphalt @RennAnzeige.Zahl(asphalt) °C</MudChip>
+        }
+        @if (_session.FeldBestzeitMs is { } feld)
+        {
+            <MudChip T="string" Icon="@Icons.Material.Filled.Timer" Color="Color.Secondary" Variant="Variant.Outlined" Class="ma-0">
+                Feld-Bestzeit <span class="zeit ml-1">@Zeitformat.Formatieren(feld)</span>
+            </MudChip>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(_session.Notizen))
     {
-        var gueltig = fahrzeug.Runden.Where(r => r.Gueltig).ToList();
-        var bestzeit = gueltig.Count > 0 ? gueltig.Min(r => r.ZeitMs) : 0;
+        <MudText Typo="Typo.body2" Class="mb-3" Style="white-space:pre-line">
+            <MudIcon Icon="@Icons.Material.Filled.Notes" Size="Size.Small" Class="mr-1" Style="vertical-align:middle" />@_session.Notizen
+        </MudText>
+    }
 
-        <MudTabPanel Text="@fahrzeug.Fahrzeug" Icon="@Icons.Material.Filled.SportsMotorsports">
-            <MudText Typo="Typo.subtitle2" Color="Color.Secondary" Class="mb-3">@fahrzeug.Klasse · @fahrzeug.Runden.Count Runden, davon @gueltig.Count gültig</MudText>
-
-            <MudText Typo="Typo.h6" Class="mb-2">Stints</MudText>
-            <MudGrid Spacing="2" Class="mb-4">
-                @foreach (var stint in fahrzeug.Stints)
-                {
-                    var stintRunden = gueltig.Where(r => r.Nummer >= stint.VonRunde && r.Nummer <= stint.BisRunde).ToList();
-                    <MudItem xs="12" sm="6">
-                        <MudPaper Outlined="true" Class="pa-3 stint-karte">
-                            <div class="d-flex justify-space-between align-center">
-                                <MudText Typo="Typo.subtitle1"><b>Stint @stint.Nummer</b> · @stint.Fahrer</MudText>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">Runde @stint.VonRunde–@stint.BisRunde</MudText>
-                            </div>
-                            <MudText Typo="Typo.body2">
-                                Beste Runde:
-                                <span class="zeit"><b>@(stintRunden.Count > 0 ? Zeitformat.Formatieren(stintRunden.Min(r => r.ZeitMs)) : "–")</b></span>
-                            </MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" Class="mr-1" style="vertical-align:middle" />@stint.SetupHinweis
-                            </MudText>
-                        </MudPaper>
-                    </MudItem>
-                }
-            </MudGrid>
-
-            <div class="d-flex justify-space-between align-center mb-1">
-                <MudText Typo="Typo.h6">Runden</MudText>
-                <MudSwitch @bind-Value="_nurGueltige" Color="Color.Secondary" Label="Nur gültige" />
-            </div>
-            <MudSimpleTable Dense="true" Hover="true" Striped="true" Elevation="0" Class="runden-tabelle">
+    @if (_fahrzeuge.Count > 1)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mb-4">
+            <MudText Typo="Typo.h6" Class="mb-1">Rangliste der Session</MudText>
+            <MudSimpleTable Dense="true" Elevation="0" Class="rangliste">
                 <thead>
                     <tr>
-                        <th>Runde</th>
-                        <th>Stint</th>
-                        <th class="text-right">Zeit</th>
-                        <th class="text-right">Δ Bestzeit</th>
-                        <th>Status</th>
+                        <th>Pl.</th>
+                        <th>Fahrzeug</th>
+                        <th class="text-right">Bestzeit</th>
+                        <th class="text-right">Abstand</th>
+                        <th class="text-right d-none d-sm-table-cell">Ø beste 5</th>
+                        <th class="text-right d-none d-md-table-cell">Konstanz</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var runde in fahrzeug.Runden.Where(r => !_nurGueltige || r.Gueltig))
+                    @foreach (var z in RanglisteZeilen)
                     {
-                        var stint = fahrzeug.Stints.FirstOrDefault(s => runde.Nummer >= s.VonRunde && runde.Nummer <= s.BisRunde);
-                        var istBest = runde.Gueltig && runde.ZeitMs == bestzeit;
-                        <tr class="@(runde.Gueltig ? "" : "runde-ungueltig") @(istBest ? "runde-best" : "")">
-                            <td>@runde.Nummer</td>
-                            <td>@(stint is null ? "–" : $"{stint.Nummer} · {stint.Fahrer}")</td>
-                            <td class="text-right zeit">
-                                @if (istBest)
-                                {
-                                    <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Secondary" Class="mr-1" style="vertical-align:middle" />
-                                }
-                                @Zeitformat.Formatieren(runde.ZeitMs)
-                            </td>
-                            <td class="text-right zeit">@(runde.Gueltig ? Zeitformat.AbstandDeutsch(runde.ZeitMs - bestzeit, 3) : "")</td>
-                            <td>
-                                @if (runde.Gueltig)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">gültig</MudChip>
-                                }
-                                else
-                                {
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text">ungültig · @GrundText(runde.Grund)</MudChip>
-                                }
-                            </td>
+                        <tr class="cursor-pointer" @onclick="() => TabWaehlen(Guid.Parse(z.Id))">
+                            <td>@(z.Platz?.ToString() ?? "–")</td>
+                            <td>@z.Name</td>
+                            <td class="text-right zeit"><b>@RennAnzeige.Zeit(z.Kennzahlen.SchnellsteMs)</b></td>
+                            <td class="text-right zeit">@(z.AbstandZumSchnellsten is { Ms: > 0 } a ? RennAnzeige.Abstand(a.Ms) : "")</td>
+                            <td class="text-right zeit d-none d-sm-table-cell">@RennAnzeige.Zeit(z.Kennzahlen.DurchschnittBesteMs)</td>
+                            <td class="text-right zeit d-none d-md-table-cell">@RennAnzeige.Konstanz(z.Kennzahlen.KonstanzMs)</td>
                         </tr>
                     }
                 </tbody>
             </MudSimpleTable>
-        </MudTabPanel>
+        </MudPaper>
     }
-</MudTabs>
+
+    <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-2">
+        <MudText Typo="Typo.h5">Fahrzeuge</MudText>
+        @if (_session.DarfBearbeiten)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" Size="Size.Large"
+                       OnClick="FahrzeugHinzufuegenAsync">Fahrzeug hinzufügen</MudButton>
+        }
+    </div>
+
+    @if (_fahrzeuge.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">
+            Noch kein Fahrzeug in dieser Session. @(_session.DarfBearbeiten ? "Füge ein Fahrzeug hinzu und trage danach die Zeiten ein." : "")
+        </MudAlert>
+    }
+    else
+    {
+        <MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-2 pa-sm-3" Color="Color.Primary"
+                 SliderColor="Color.Secondary" @bind-ActivePanelIndex="_tab">
+            @foreach (var f in _fahrzeuge)
+            {
+                <MudTabPanel Text="@f.FahrzeugName" Icon="@RennAnzeige.FahrzeugIcon(f.FahrzeugTyp)" @key="f.Id">
+                    @FahrzeugAnsicht(f)
+                </MudTabPanel>
+            }
+        </MudTabs>
+    }
+}
 
 @code {
     [Parameter] public Guid VeranstaltungId { get; set; }
     [Parameter] public Guid SessionId { get; set; }
 
-    // Skizze: immer die Beispiel-Session
-    private readonly BeispielSession _session = Beispieldaten.Session;
+    private SessionDetailDto? _session;
+    private VeranstaltungDto? _veranstaltung;
+    private List<SessionFahrzeugDto> _fahrzeuge = [];
+    private List<MitgliedDto>? _mitglieder;
+    private bool _laden = true;
+    private string? _fehler;
+    private int _tab;
     private bool _nurGueltige;
+    private Guid? _geladeneOrg;
 
-    private List<BreadcrumbItem> _pfad => new()
-    {
+    private Guid OrgId => OrgAuswahl.AktuelleId ?? Guid.Empty;
+
+    private List<BreadcrumbItem> Pfad =>
+    [
         new("Veranstaltungen", "veranstaltungen"),
-        new(_session.Veranstaltung, null, disabled: true),
-        new(ArtText(_session.Art), null, disabled: true),
+        new(_veranstaltung?.Name ?? "Veranstaltung", $"veranstaltungen/{VeranstaltungId}"),
+        new(_session is null ? "Session" : RennAnzeige.SessionTitel(_session.Art, _session.Name), null, disabled: true),
+    ];
+
+    private IReadOnlyList<RanglistenZeile> RanglisteZeilen =>
+        Rangliste.Erstelle(
+            _fahrzeuge.Select(f => new RanglistenEingabe(f.Id.ToString(), f.FahrzeugName, RennAnzeige.RundenDaten(f.Runden))),
+            _session?.FeldBestzeitMs);
+
+    protected override async Task OnInitializedAsync()
+    {
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+    }
+
+    protected override async Task OnParametersSetAsync() => await LadenAsync();
+
+    private void BeiOrgWechsel()
+    {
+        if (_geladeneOrg is not null && OrgAuswahl.AktuelleId != _geladeneOrg)
+            InvokeAsync(() => Navigation.NavigateTo("veranstaltungen"));
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    private async Task LadenAsync(bool mitSpinner = true)
+    {
+        if (OrgAuswahl.AktuelleId is not { } orgId)
+        {
+            _laden = false;
+            _fehler = "Keine Organisation gewählt.";
+            return;
+        }
+
+        if (mitSpinner)
+            _laden = true;
+        var sessionAufgabe = Api.SessionAsync(orgId, VeranstaltungId, SessionId);
+        var veranstaltungAufgabe = Api.VeranstaltungAsync(orgId, VeranstaltungId);
+        var session = await sessionAufgabe;
+        var veranstaltung = await veranstaltungAufgabe;
+        _geladeneOrg = orgId;
+
+        _fehler = session.Status == System.Net.HttpStatusCode.NotFound
+            ? "Die Session gibt es nicht oder du darfst sie nicht sehen."
+            : session.Fehler;
+        _session = session.Wert;
+        _veranstaltung = veranstaltung.Wert;
+        _fahrzeuge = session.Wert?.Fahrzeuge.ToList() ?? [];
+        _tab = Math.Clamp(_tab, 0, Math.Max(0, _fahrzeuge.Count - 1));
+        _laden = false;
+    }
+
+    private SessionFahrzeugPfad PfadVon(SessionFahrzeugDto f) => new(OrgId, VeranstaltungId, SessionId, f.Id);
+
+    private void TabWaehlen(Guid sessionFahrzeugId)
+    {
+        var i = _fahrzeuge.FindIndex(f => f.Id == sessionFahrzeugId);
+        if (i >= 0)
+            _tab = i;
+    }
+
+    /// <summary>Ein Fahrzeug nach einer Änderung ersetzen (Kennzahlen kommen von der API mit).</summary>
+    private void Ersetzen(SessionFahrzeugDto neu)
+    {
+        var i = _fahrzeuge.FindIndex(f => f.Id == neu.Id);
+        if (i >= 0)
+            _fahrzeuge[i] = neu;
+    }
+
+    private async Task<IReadOnlyList<MitgliedDto>> MitgliederAsync()
+    {
+        if (_mitglieder is null)
+        {
+            var ergebnis = await OrgApi.MitgliederAsync(OrgId);
+            if (!ergebnis.Erfolgreich)
+                Snackbar.Add($"Fahrer-Auswahl nicht verfügbar: {ergebnis.Fehler}", Severity.Warning);
+            else
+                _mitglieder = ergebnis.Wert;
+        }
+        return _mitglieder ?? [];
+    }
+
+    // ---------- Session ----------
+
+    private async Task SessionAendernAsync()
+    {
+        var parameter = new DialogParameters<SessionDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.VeranstaltungId, VeranstaltungId },
+            { x => x.Session, _session },
+        };
+        var dialog = await Dialoge.ShowAsync<SessionDialog>("Session ändern", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<SessionDetailDto>(dialog) is not { } neu)
+            return;
+
+        _session = neu;
+        _fahrzeuge = neu.Fahrzeuge.ToList();
+        Snackbar.Add("Session gespeichert.", Severity.Success);
+    }
+
+    // ---------- Fahrzeuge ----------
+
+    private async Task FahrzeugHinzufuegenAsync()
+    {
+        var parameter = new DialogParameters<SessionFahrzeugDialog>
+        {
+            { x => x.OrganisationId, OrgId },
+            { x => x.VeranstaltungId, VeranstaltungId },
+            { x => x.SessionId, SessionId },
+            { x => x.StreckeId, _veranstaltung?.StreckeId },
+            { x => x.VorhandeneFahrzeugIds, _fahrzeuge.Select(f => f.FahrzeugId).ToList() },
+        };
+        var dialog = await Dialoge.ShowAsync<SessionFahrzeugDialog>("Fahrzeug hinzufügen", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<SessionFahrzeugDto>(dialog) is not { } neu)
+            return;
+
+        _fahrzeuge.Add(neu);
+        _tab = _fahrzeuge.Count - 1;
+        Snackbar.Add($"{neu.FahrzeugName} hinzugefügt. Jetzt die Zeiten einfügen.", Severity.Success);
+    }
+
+    private async Task FahrzeugEntfernenAsync(SessionFahrzeugDto f)
+    {
+        var text = f.Runden.Count > 0
+            ? $"{f.FahrzeugName} wird mit {f.Runden.Count} Runden, {f.Stints.Count} Stints und deren Setups aus der Session entfernt."
+            : $"{f.FahrzeugName} wird aus der Session entfernt.";
+        if (!await DialogStandard.BestaetigenAsync(Dialoge, "Fahrzeug entfernen?", text, "Entfernen"))
+            return;
+
+        var ergebnis = await Api.FahrzeugEntfernenAsync(PfadVon(f));
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+        _fahrzeuge.Remove(f);
+        _tab = Math.Clamp(_tab, 0, Math.Max(0, _fahrzeuge.Count - 1));
+        Snackbar.Add($"{f.FahrzeugName} entfernt.", Severity.Success);
+    }
+
+    // ---------- Runden ----------
+
+    private async Task ZeitenEinfuegenAsync(SessionFahrzeugDto f)
+    {
+        var parameter = new DialogParameters<ZeitenEinfuegenDialog>
+        {
+            { x => x.Pfad, PfadVon(f) },
+            { x => x.Mitglieder, await MitgliederAsync() },
+            { x => x.BisherigeRunden, f.Runden.Count },
+            { x => x.StandardFahrerId, f.Stints.Select(s => s.FahrerBenutzerId).FirstOrDefault(id => id is not null) },
+        };
+        var optionen = await RennDialoge.OptionenAsync(Viewport, MaxWidth.Medium);
+        var dialog = await Dialoge.ShowAsync<ZeitenEinfuegenDialog>($"Zeiten einfügen · {f.FahrzeugName}", parameter, optionen);
+        if (await DialogStandard.ErgebnisAsync<SessionFahrzeugDto>(dialog) is not { } neu)
+            return;
+
+        Ersetzen(neu);
+        Snackbar.Add($"{neu.Runden.Count} Runden und {neu.Stints.Count} Stints gespeichert.", Severity.Success);
+    }
+
+    private async Task RundeUmschaltenAsync(SessionFahrzeugDto f, RundeDto r)
+    {
+        var ergebnis = await Api.RundeAendernAsync(PfadVon(f), r.Nummer,
+            new RundeAendernAnfrage(Gueltig: !r.Gueltig, Grund: r.Gueltig ? UngueltigGrund.Sonstiges : null));
+        if (!ergebnis.Erfolgreich)
+        {
+            Snackbar.Add(ergebnis.Fehler!, Severity.Error);
+            return;
+        }
+        Ersetzen(ergebnis.Wert!);
+    }
+
+    private async Task RundeKorrigierenAsync(SessionFahrzeugDto f, RundeDto r)
+    {
+        var parameter = new DialogParameters<RundeDialog>
+        {
+            { x => x.Pfad, PfadVon(f) },
+            { x => x.Runde, r },
+        };
+        var dialog = await Dialoge.ShowAsync<RundeDialog>($"Runde {r.Nummer} · {f.FahrzeugName}", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<SessionFahrzeugDto>(dialog) is { } neu)
+            Ersetzen(neu);
+    }
+
+    // ---------- Stints und Setup ----------
+
+    private async Task StintsBearbeitenAsync(SessionFahrzeugDto f)
+    {
+        var parameter = new DialogParameters<StintsDialog>
+        {
+            { x => x.Pfad, PfadVon(f) },
+            { x => x.Fahrzeug, f },
+            { x => x.Mitglieder, await MitgliederAsync() },
+        };
+        var dialog = await Dialoge.ShowAsync<StintsDialog>($"Stints · {f.FahrzeugName}", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<SessionFahrzeugDto>(dialog) is not { } neu)
+            return;
+
+        Ersetzen(neu);
+        Snackbar.Add("Stints gespeichert.", Severity.Success);
+    }
+
+    private async Task SetupOeffnenAsync(SessionFahrzeugDto f, StintDto stint, int nummer)
+    {
+        var parameter = new DialogParameters<StintSetupDialog>
+        {
+            { x => x.Pfad, PfadVon(f) },
+            { x => x.StintId, stint.Id },
+            { x => x.FahrzeugId, f.FahrzeugId },
+            { x => x.FahrzeugTyp, f.FahrzeugTyp },
+            { x => x.DarfBearbeiten, _session!.DarfSetupsBearbeiten },
+            { x => x.StintsDerSession, f.Stints },
+        };
+        var titel = $"Setup Stint {nummer}" + (stint.FahrerName is null ? "" : $" · {stint.FahrerName}");
+        await Dialoge.ShowAsync<StintSetupDialog>(titel, parameter, await RennDialoge.OptionenAsync(Viewport, MaxWidth.Medium));
+    }
+
+    // ---------- Darstellung je Fahrzeug ----------
+
+    private RenderFragment FahrzeugAnsicht(SessionFahrzeugDto f) => __builder =>
+    {
+        var stints = f.Stints.OrderBy(s => s.VonRunde).ToList();
+        var best = f.Kennzahlen.SchnellsteMs;
+        var darf = _session!.DarfBearbeiten;
+        var hatSetup = f.FahrzeugTyp != FahrzeugTyp.Leihkart;
+
+        <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-3">
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">
+                @RennAnzeige.Fahrzeugtyp(f.FahrzeugTyp)@(f.Kartnummer is null ? "" : $" · Nr. {f.Kartnummer}")
+                · @f.Runden.Count Runden, davon @f.Kennzahlen.AnzahlGueltig gültig
+            </MudText>
+            @if (darf)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Large" StartIcon="@Icons.Material.Filled.ContentPaste"
+                               OnClick="() => ZeitenEinfuegenAsync(f)">Zeiten einfügen</MudButton>
+                    <MudTooltip Text="Fahrzeug aus der Session entfernen">
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => FahrzeugEntfernenAsync(f)"
+                                       aria-label="Fahrzeug aus der Session entfernen" />
+                    </MudTooltip>
+                </div>
+            }
+        </div>
+
+        @if (f.Runden.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-2">
+                Noch keine Runden. @(darf ? "Über „Zeiten einfügen“ die Rundenzeiten eintragen." : "")
+            </MudAlert>
+            return;
+        }
+
+        <KennzahlenAnzeige Kennzahlen="f.Kennzahlen" AbstandZurFeldBestzeit="f.AbstandZurFeldBestzeit"
+                           ZeigeFeld="_session.FeldBestzeitMs is not null" />
+
+        <div class="d-flex flex-wrap justify-space-between align-center gap-2 mt-4 mb-2">
+            <MudText Typo="Typo.h6">Stints</MudText>
+            @if (darf)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.EditNote"
+                           OnClick="() => StintsBearbeitenAsync(f)">Stints bearbeiten</MudButton>
+            }
+        </div>
+        @if (stints.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">Noch keine Stints eingeteilt.</MudText>
+        }
+        <MudGrid Spacing="2" Class="mb-4">
+            @for (var i = 0; i < stints.Count; i++)
+            {
+                var stint = stints[i];
+                var nummer = i + 1;
+                <MudItem xs="12" md="6">
+                    <MudPaper Outlined="true" Class="pa-3 stint-karte">
+                        <div class="d-flex flex-wrap justify-space-between align-center gap-1 mb-2">
+                            <MudText Typo="Typo.subtitle1"><b>Stint @nummer</b> · @(stint.FahrerName ?? "Fahrer offen")</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">Runde @stint.VonRunde–@stint.BisRunde</MudText>
+                        </div>
+                        <KennzahlenAnzeige Kennzahlen="stint.Kennzahlen" Kompakt="true" />
+                        @if (!string.IsNullOrWhiteSpace(stint.Notizen))
+                        {
+                            <MudText Typo="Typo.body2" Class="mt-2">@stint.Notizen</MudText>
+                        }
+                        @if (hatSetup)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Tune" Class="mt-2"
+                                       OnClick="() => SetupOeffnenAsync(f, stint, nummer)">
+                                @(_session.DarfSetupsBearbeiten ? "Setup bearbeiten" : "Setup ansehen")
+                            </MudButton>
+                        }
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+
+        <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-1">
+            <MudText Typo="Typo.h6">Runden</MudText>
+            <MudSwitch @bind-Value="_nurGueltige" Color="Color.Secondary" Label="Nur gültige" />
+        </div>
+        @if (darf)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-1">
+                Status antippen schaltet gültig/ungültig, Zeile antippen öffnet die Korrektur.
+            </MudText>
+        }
+        <MudSimpleTable Dense="true" Hover="@darf" Striped="true" Elevation="0" Class="runden-tabelle">
+            <thead>
+                <tr>
+                    <th>Nr.</th>
+                    <th class="text-right">Zeit</th>
+                    <th class="text-right">Δ Best</th>
+                    <th>Stint</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in f.Runden.Where(r => !_nurGueltige || r.Gueltig))
+                {
+                    var stintIndex = stints.FindIndex(s => r.Nummer >= s.VonRunde && r.Nummer <= s.BisRunde);
+                    var istBest = r.Gueltig && r.Nummer == f.Kennzahlen.SchnellsteRunde;
+                    <tr class="@(r.Gueltig ? "" : "runde-ungueltig") @(istBest ? "runde-best" : "") @(darf ? "cursor-pointer" : "")"
+                        @onclick="() => ZeileAngetippt(f, r)" @key="r.Id">
+                        <td>@r.Nummer</td>
+                        <td class="text-right zeit">
+                            @if (istBest)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Secondary" Class="mr-1"
+                                         Style="vertical-align:middle" title="Bestzeit" />
+                            }
+                            @Zeitformat.Formatieren(r.ZeitMs)
+                        </td>
+                        <td class="text-right zeit">@(r.Gueltig && best is { } b && !istBest ? RennAnzeige.Abstand(r.ZeitMs - b) : "")</td>
+                        <td>
+                            @if (stintIndex >= 0)
+                            {
+                                <span>S@(stintIndex + 1)</span>
+                                <span class="d-none d-sm-inline"> · @(stints[stintIndex].FahrerName ?? "–")</span>
+                            }
+                            else
+                            {
+                                <span>–</span>
+                            }
+                        </td>
+                        <td>
+                            @if (darf)
+                            {
+                                <span @onclick:stopPropagation="true">
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ma-0 status-chip"
+                                             Color="@(r.Gueltig ? Color.Success : Color.Error)" OnClick="() => RundeUmschaltenAsync(f, r)"
+                                             title="Antippen: gültig/ungültig umschalten">
+                                        @(r.Gueltig ? "gültig" : RennAnzeige.Grund(r.Grund))
+                                    </MudChip>
+                                </span>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ma-0"
+                                         Color="@(r.Gueltig ? Color.Success : Color.Error)">
+                                    @(r.Gueltig ? "gültig" : RennAnzeige.Grund(r.Grund))
+                                </MudChip>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
     };
 
-    private static string ArtText(SessionArt art) => art switch
+    private async Task ZeileAngetippt(SessionFahrzeugDto f, RundeDto r)
     {
-        SessionArt.Training => "Training",
-        SessionArt.Qualifying => "Qualifying",
-        SessionArt.Rennen => "Rennen",
-        _ => art.ToString(),
-    };
-
-    private static string GrundText(UngueltigGrund? grund) => grund switch
-    {
-        UngueltigGrund.Outlap => "Outlap",
-        UngueltigGrund.Box => "Box",
-        UngueltigGrund.Gelb => "Gelb",
-        UngueltigGrund.Dreher => "Dreher",
-        _ => "Sonstiges",
-    };
+        if (_session?.DarfBearbeiten == true)
+            await RundeKorrigierenAsync(f, r);
+    }
 }

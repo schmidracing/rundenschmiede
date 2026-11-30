@@ -1,0 +1,252 @@
+@* Setup eines Stints (Konzept Kap. 5.3): Werte aller Setup-Felder des Fahrzeugtyps, gruppiert, mit Einheit.
+   Unterschiede zum vorherigen Stint werden hervorgehoben. Vorlage laden, speichern. Nicht für Leihkarts. *@
+@inject RenndatenApi Api
+@inject StammdatenApi Stammdaten
+@inject IDialogService Dialoge
+@inject ISnackbar Snackbar
+
+@if (FahrzeugTyp == FahrzeugTyp.Leihkart)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Leihkarts haben kein Setup.</MudAlert>
+}
+else if (_laden)
+{
+    <Laden />
+}
+else if (_ladeFehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-2">@_ladeFehler</MudAlert>
+    <MudButton Variant="Variant.Outlined" OnClick="LadenAsync">Erneut versuchen</MudButton>
+}
+else
+{
+    <MudStack Spacing="3">
+        @if (_setup!.VorherigerStintId is null)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                Erster Stint dieses Fahrzeugs – es gibt noch kein Setup zum Übernehmen.
+            </MudAlert>
+        }
+        else if (_setup.Unterschiede.Count == 0)
+        {
+            <MudAlert Severity="Severity.Success" Dense="true" Icon="@Icons.Material.Filled.ContentCopy">
+                Werte vom vorherigen Stint (@VorherigerStintText) übernommen – keine Änderungen.
+            </MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Icon="@Icons.Material.Filled.CompareArrows">
+                Werte wurden vom vorherigen Stint (@VorherigerStintText) übernommen.
+                @_setup.Unterschiede.Count @(_setup.Unterschiede.Count == 1 ? "Feld ist" : "Felder sind") anders (hervorgehoben).
+                @if (DarfBearbeiten && _setup.Werte.Count == 0)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Secondary" Size="Size.Small" Class="ml-1" OnClick="VorherigeUebernehmen">
+                        Werte vom vorherigen Stint übernehmen
+                    </MudButton>
+                }
+            </MudAlert>
+        }
+
+        @if (DarfBearbeiten && _vorlagen.Count > 0)
+        {
+            <div class="d-flex flex-wrap align-center gap-2">
+                <MudMenu Label="Vorlage laden" StartIcon="@Icons.Material.Filled.FileOpen" Variant="Variant.Outlined" Color="Color.Secondary"
+                         AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Disabled="_laeuft">
+                    @foreach (var v in _vorlagen)
+                    {
+                        <MudMenuItem OnClick="() => VorlageLadenAsync(v)">@v.Name</MudMenuItem>
+                    }
+                </MudMenu>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Überschreibt nur Felder, für die die Vorlage einen Wert hat.</MudText>
+            </div>
+        }
+
+        @if (_felder.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">Für diesen Fahrzeugtyp sind keine Setup-Felder angelegt.</MudAlert>
+        }
+
+        @foreach (var gruppe in _gruppen)
+        {
+            <div>
+                <MudText Typo="Typo.subtitle1" Class="mb-1"><b>@gruppe.Name</b></MudText>
+                <MudGrid Spacing="2">
+                    @foreach (var feld in gruppe.Felder)
+                    {
+                        var unterschied = _setup.Unterschiede.FirstOrDefault(u => u.FeldId == feld.Id);
+                        var geaendert = IstGeaendert(feld.Id);
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudTextField T="string" Value="Wert(feld.Id)" ValueChanged="w => _werte[feld.Id] = w" Label="@feld.Name"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!DarfBearbeiten"
+                                          InputMode="@(feld.Einheit is null ? InputMode.text : InputMode.@decimal)"
+                                          Adornment="@(feld.Einheit is null ? Adornment.None : Adornment.End)" AdornmentText="@feld.Einheit"
+                                          Class="@(unterschied is not null ? "setup-anders" : geaendert ? "setup-geaendert" : "")"
+                                          HelperText="@HilfeText(unterschied, geaendert)" />
+                        </MudItem>
+                    }
+                </MudGrid>
+            </div>
+        }
+
+        @if (_fehler is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+        }
+
+        @if (DarfBearbeiten && _felder.Count > 0)
+        {
+            <div class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Large" StartIcon="@Icons.Material.Filled.Save"
+                           Disabled="_laeuft || !HatAenderungen" OnClick="SpeichernAsync">
+                    @if (_laeuft)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    }
+                    Setup speichern
+                </MudButton>
+            </div>
+        }
+    </MudStack>
+}
+
+@code {
+    [Parameter, EditorRequired] public SessionFahrzeugPfad Pfad { get; set; } = null!;
+    [Parameter, EditorRequired] public Guid StintId { get; set; }
+
+    /// <summary>Fahrzeug (Stammdaten) für die Setup-Vorlagen.</summary>
+    [Parameter, EditorRequired] public Guid FahrzeugId { get; set; }
+
+    [Parameter, EditorRequired] public FahrzeugTyp FahrzeugTyp { get; set; }
+
+    /// <summary>Setup bearbeiten erlaubt (Org-Admin, Teamleiter, Mechaniker). Sonst nur lesen.</summary>
+    [Parameter] public bool DarfBearbeiten { get; set; }
+
+    /// <summary>Stints desselben Fahrzeugs in der Session, um den vorherigen Stint zu benennen.</summary>
+    [Parameter] public IReadOnlyList<StintDto> StintsDerSession { get; set; } = [];
+
+    /// <summary>Nach dem Speichern bzw. Vorlage laden.</summary>
+    [Parameter] public EventCallback<StintSetupDto> OnGespeichert { get; set; }
+
+    private sealed record Gruppe(string Name, List<SetupFeldDto> Felder);
+
+    private List<SetupFeldDto> _felder = [];
+    private List<Gruppe> _gruppen = [];
+    private List<SetupVorlageKurzDto> _vorlagen = [];
+    private StintSetupDto? _setup;
+    private Dictionary<Guid, string?> _werte = [];
+    private bool _laden = true;
+    private string? _ladeFehler;
+    private string? _fehler;
+    private bool _laeuft;
+    private Guid _geladenFuer;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (FahrzeugTyp != FahrzeugTyp.Leihkart && StintId != _geladenFuer)
+            await LadenAsync();
+    }
+
+    private async Task LadenAsync()
+    {
+        _geladenFuer = StintId;
+        _laden = true;
+        _ladeFehler = null;
+
+        var felderAufgabe = Stammdaten.SetupFelderAsync(Pfad.OrgId, FahrzeugTyp);
+        var setupAufgabe = Api.StintSetupAsync(Pfad, StintId);
+        var vorlagenAufgabe = DarfBearbeiten
+            ? Stammdaten.SetupVorlagenAsync(Pfad.OrgId, FahrzeugId)
+            : Task.FromResult(ApiErgebnis<List<SetupVorlageKurzDto>>.Ok([]));
+        var felder = await felderAufgabe;
+        var setup = await setupAufgabe;
+        var vorlagen = await vorlagenAufgabe;
+
+        _ladeFehler = felder.Fehler ?? setup.Fehler;
+        _felder = (felder.Wert ?? []).OrderBy(f => f.Reihenfolge).ToList();
+        _gruppen = _felder
+            .GroupBy(f => string.IsNullOrWhiteSpace(f.Gruppe) ? "Sonstiges" : f.Gruppe)
+            .Select(g => new Gruppe(g.Key, g.ToList()))
+            .ToList();
+        _vorlagen = (vorlagen.Wert ?? []).OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (setup.Wert is { } s)
+            Uebernehmen(s);
+        _laden = false;
+    }
+
+    private void Uebernehmen(StintSetupDto setup)
+    {
+        _setup = setup;
+        _werte = setup.Werte.ToDictionary(kv => kv.Key, kv => kv.Value);
+    }
+
+    private string VorherigerStintText
+    {
+        get
+        {
+            var sortiert = StintsDerSession.OrderBy(s => s.VonRunde).ToList();
+            var i = sortiert.FindIndex(s => s.Id == _setup?.VorherigerStintId);
+            return i >= 0 ? $"Stint {i + 1}" : "letzter Stint einer früheren Session";
+        }
+    }
+
+    private string? Wert(Guid feldId) => _werte.GetValueOrDefault(feldId);
+
+    private static string? Normal(string? wert) => string.IsNullOrWhiteSpace(wert) ? null : wert.Trim();
+
+    private bool IstGeaendert(Guid feldId) =>
+        !string.Equals(Normal(_werte.GetValueOrDefault(feldId)), Normal(_setup?.Werte.GetValueOrDefault(feldId)), StringComparison.Ordinal);
+
+    private bool HatAenderungen => _felder.Any(f => IstGeaendert(f.Id));
+
+    private static string? HilfeText(SetupUnterschiedDto? unterschied, bool geaendert) =>
+        geaendert ? "geändert, noch nicht gespeichert"
+        : unterschied is not null ? $"vorher: {unterschied.Alt ?? "leer"}"
+        : null;
+
+    /// <summary>Stint wurde vor dem Setup des vorherigen angelegt: dessen Werte (Alt der Unterschiede) übernehmen.</summary>
+    private void VorherigeUebernehmen()
+    {
+        foreach (var u in _setup!.Unterschiede)
+            _werte[u.FeldId] = u.Alt;
+    }
+
+    private async Task VorlageLadenAsync(SetupVorlageKurzDto vorlage)
+    {
+        if (HatAenderungen && !await DialogStandard.BestaetigenAsync(Dialoge, "Vorlage laden?",
+                "Nicht gespeicherte Änderungen gehen verloren.", "Vorlage laden"))
+            return;
+
+        _laeuft = true;
+        var ergebnis = await Api.StintSetupVorlageLadenAsync(Pfad, StintId, vorlage.Id);
+        _laeuft = false;
+        if (!ergebnis.Erfolgreich)
+        {
+            _fehler = ergebnis.Fehler;
+            return;
+        }
+
+        _fehler = null;
+        Uebernehmen(ergebnis.Wert!);
+        Snackbar.Add($"Vorlage „{vorlage.Name}“ geladen und gespeichert.", Severity.Success);
+        await OnGespeichert.InvokeAsync(ergebnis.Wert!);
+    }
+
+    private async Task SpeichernAsync()
+    {
+        _laeuft = true;
+        // Nur Felder, die angezeigt werden (gelöschte Felder bleiben außen vor)
+        var werte = _felder.ToDictionary(f => f.Id, f => Normal(_werte.GetValueOrDefault(f.Id)));
+        var ergebnis = await Api.StintSetupSpeichernAsync(Pfad, StintId, new StintSetupSpeichernAnfrage(werte));
+        _laeuft = false;
+        if (!ergebnis.Erfolgreich)
+        {
+            _fehler = ergebnis.Fehler;
+            return;
+        }
+
+        _fehler = null;
+        Uebernehmen(ergebnis.Wert!);
+        Snackbar.Add("Setup gespeichert.", Severity.Success);
+        await OnGespeichert.InvokeAsync(ergebnis.Wert!);
+    }
+}

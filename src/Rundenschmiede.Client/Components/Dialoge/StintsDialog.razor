@@ -1,0 +1,71 @@
+@* Stints eines Fahrzeugs nachträglich bearbeiten: Bereiche, Fahrer, hinzufügen, löschen (PUT stints). Ergebnis: SessionFahrzeugDto. *@
+@inject RenndatenApi Api
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Runden @_rundennummern.DefaultIfEmpty().Min()–@_rundennummern.DefaultIfEmpty().Max().
+                Neue Stints übernehmen das Setup des vorherigen Stints. Gelöschte Stints verlieren ihr Setup.
+            </MudText>
+            <StintEinteilung Stints="_stints" Rundennummern="_rundennummern" Mitglieder="Mitglieder" Info="StintInfo"
+                             Geaendert="StateHasChanged" />
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()" Size="Size.Large">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Large" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Speichern
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SessionFahrzeugPfad Pfad { get; set; } = null!;
+    [Parameter, EditorRequired] public SessionFahrzeugDto Fahrzeug { get; set; } = null!;
+    [Parameter] public IReadOnlyList<MitgliedDto> Mitglieder { get; set; } = [];
+
+    private List<StintZeile> _stints = [];
+    private List<int> _rundennummern = [];
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override void OnInitialized()
+    {
+        _stints = Fahrzeug.Stints.Select(StintZeile.Aus).ToList();
+        _rundennummern = Fahrzeug.Runden.Select(r => r.Nummer).ToList();
+    }
+
+    private string? StintInfo(StintZeile s)
+    {
+        var anzahl = Fahrzeug.Runden.Count(r => r.Nummer >= s.Von && r.Nummer <= s.Bis);
+        return $"{anzahl} Runden" + (s.Id is null ? " · neu" : "");
+    }
+
+    private async Task SpeichernAsync()
+    {
+        _fehler = StintEinteilungLogik.Pruefen(_stints, _rundennummern);
+        if (_fehler is not null)
+            return;
+
+        _laeuft = true;
+        var ergebnis = await Api.StintsSpeichernAsync(Pfad,
+            new StintsSpeichernAnfrage(_stints.OrderBy(s => s.Von).Select(s => s.AlsEingabe()).ToList()));
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+}

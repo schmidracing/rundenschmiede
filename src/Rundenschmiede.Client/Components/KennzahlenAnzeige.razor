@@ -1,0 +1,49 @@
+@* Kennzahlen (Konzept Kap. 7): Bestzeit, Ø beste 5, Konstanz, Runden im Fenster, optional Abstand zur Feld-Bestzeit. *@
+@using Rundenschmiede.Shared.Auswertung
+
+<div class="kennzahlen @(Kompakt ? "kennzahlen-kompakt" : "")">
+    <div class="kennzahl">
+        <span class="kennzahl-titel">Bestzeit</span>
+        <span class="kennzahl-wert zeit">@RennAnzeige.Zeit(Kennzahlen.SchnellsteMs)</span>
+        @if (Kennzahlen.SchnellsteRunde is { } runde)
+        {
+            <span class="kennzahl-info">Runde @runde</span>
+        }
+    </div>
+    <div class="kennzahl">
+        <span class="kennzahl-titel">@RennAnzeige.BesteNTitel(Kennzahlen)</span>
+        <span class="kennzahl-wert zeit">@RennAnzeige.Zeit(Kennzahlen.DurchschnittBesteMs)</span>
+    </div>
+    <div class="kennzahl" title="Standardabweichung der gültigen Runden, Ausreißer über 7 % der Bestzeit ignoriert">
+        <span class="kennzahl-titel">Konstanz</span>
+        <span class="kennzahl-wert zeit">@RennAnzeige.Konstanz(Kennzahlen.KonstanzMs)</span>
+        @if (Kennzahlen.AusreisserAnzahl > 0)
+        {
+            <span class="kennzahl-info">@Kennzahlen.AusreisserAnzahl Ausreißer ignoriert</span>
+        }
+    </div>
+    <div class="kennzahl" title="Runden höchstens 0,5 s hinter der eigenen Bestzeit">
+        <span class="kennzahl-titel">Im Fenster (0,5 s)</span>
+        <span class="kennzahl-wert zeit">@RennAnzeige.ImFenster(Kennzahlen)</span>
+    </div>
+    @if (ZeigeFeld)
+    {
+        <div class="kennzahl">
+            <span class="kennzahl-titel">Zur Feld-Bestzeit</span>
+            <span class="kennzahl-wert zeit">@RennAnzeige.Abstand(AbstandZurFeldBestzeit)</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public KennzahlErgebnis Kennzahlen { get; set; } = null!;
+
+    /// <summary>Abstand der Bestzeit zur Feld-Bestzeit; wird nur angezeigt, wenn <see cref="ZeigeFeld"/> gesetzt ist.</summary>
+    [Parameter] public Abstand? AbstandZurFeldBestzeit { get; set; }
+
+    /// <summary>Kachel „Zur Feld-Bestzeit“ anzeigen (nur wenn die Session eine Feld-Bestzeit hat).</summary>
+    [Parameter] public bool ZeigeFeld { get; set; }
+
+    /// <summary>Kleinere Kacheln (z. B. je Stint oder in der Vorschau).</summary>
+    [Parameter] public bool Kompakt { get; set; }
+}

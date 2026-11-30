@@ -1,0 +1,159 @@
+@* Stints einteilen: Grenzen verschieben, teilen ("neuer Stint ab Runde X"), zusammenlegen, löschen, Fahrer wählen.
+   Ändert die übergebene Liste direkt und meldet jede Änderung über Geaendert. *@
+
+<MudStack Spacing="2">
+    @if (Stints.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Keine Stints. Lege unten einen Stint an.</MudText>
+    }
+
+    @for (var i = 0; i < Stints.Count; i++)
+    {
+        var stint = Stints[i];
+        var nr = i + 1;
+        var letzter = i == Stints.Count - 1;
+        <MudPaper Outlined="true" Class="pa-3 stint-karte" @key="stint">
+            <div class="d-flex align-center gap-2 mb-2">
+                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>Stint @nr</b>
+                    @if (Info?.Invoke(stint) is { } info)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> · @info</MudText>
+                    }
+                </MudText>
+                @if (!letzter)
+                {
+                    <MudTooltip Text="Mit dem nächsten Stint zusammenlegen">
+                        <MudIconButton Icon="@Icons.Material.Filled.CallMerge" OnClick="() => ZusammenlegenAsync(stint)"
+                                       aria-label="@($"Stint {nr} mit dem nächsten zusammenlegen")" />
+                    </MudTooltip>
+                }
+                <MudTooltip Text="Stint entfernen">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => EntfernenAsync(stint)"
+                                   aria-label="@($"Stint {nr} entfernen")" />
+                </MudTooltip>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <MudNumericField T="int" Value="stint.Von" ValueChanged="v => GrenzeAsync(stint, v, stint.Bis)" Label="von Runde"
+                                 Variant="Variant.Outlined" Margin="Margin.Dense" InputMode="InputMode.numeric" HideSpinButtons="true"
+                                 Style="max-width:110px" />
+                <MudNumericField T="int" Value="stint.Bis" ValueChanged="v => GrenzeAsync(stint, stint.Von, v)" Label="bis Runde"
+                                 Variant="Variant.Outlined" Margin="Margin.Dense" InputMode="InputMode.numeric" HideSpinButtons="true"
+                                 Style="max-width:110px" />
+                <MudSelect T="Guid?" Value="stint.FahrerId" ValueChanged="v => FahrerAsync(stint, v)" Label="Fahrer"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" AnchorOrigin="Origin.BottomCenter" Class="flex-grow-1"
+                           Style="min-width:160px" ToStringFunc="FahrerName">
+                    <MudSelectItem T="Guid?" Value="null">Noch offen</MudSelectItem>
+                    @foreach (var m in _mitgliederSortiert)
+                    {
+                        <MudSelectItem T="Guid?" Value="m.BenutzerId">@m.Benutzername</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </MudPaper>
+    }
+
+    <MudPaper Outlined="true" Class="pa-3">
+        <div class="d-flex flex-wrap align-center gap-2">
+            <MudText Typo="Typo.body2">Neuer Stint ab Runde</MudText>
+            <MudNumericField T="int?" @bind-Value="_neuAb" Variant="Variant.Outlined" Margin="Margin.Dense" InputMode="InputMode.numeric"
+                             HideSpinButtons="true" Style="max-width:90px" aria-label="Neuer Stint ab Runde" />
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CallSplit"
+                       OnClick="NeuAbAsync" Disabled="_neuAb is null">Teilen</MudButton>
+        </div>
+        @if (Stints.Count > 1 && _mitgliederSortiert.Count > 0)
+        {
+            <div class="d-flex flex-wrap align-center gap-2 mt-3">
+                <MudSelect T="Guid?" Value="null" ValueChanged="AlleFahrerAsync" Label="Fahrer für alle Stints"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" AnchorOrigin="Origin.BottomCenter" Style="min-width:200px"
+                           ToStringFunc="FahrerName">
+                    @foreach (var m in _mitgliederSortiert)
+                    {
+                        <MudSelectItem T="Guid?" Value="m.BenutzerId">@m.Benutzername</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        }
+        @if (_meldung is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@_meldung</MudAlert>
+        }
+    </MudPaper>
+</MudStack>
+
+@code {
+    /// <summary>Die Stints (werden direkt geändert, nach erster Runde sortiert).</summary>
+    [Parameter, EditorRequired] public List<StintZeile> Stints { get; set; } = [];
+
+    /// <summary>Vorhandene Rundennummern (für Prüfungen und „bis zur letzten Runde“).</summary>
+    [Parameter, EditorRequired] public IReadOnlyCollection<int> Rundennummern { get; set; } = [];
+
+    /// <summary>Mitglieder der Organisation zur Fahrer-Auswahl.</summary>
+    [Parameter] public IReadOnlyList<MitgliedDto> Mitglieder { get; set; } = [];
+
+    /// <summary>Kurzinfo je Stint, z. B. „9 Runden · Beste 47.812“.</summary>
+    [Parameter] public Func<StintZeile, string?>? Info { get; set; }
+
+    [Parameter] public EventCallback Geaendert { get; set; }
+
+    private List<MitgliedDto> _mitgliederSortiert = [];
+    private int? _neuAb;
+    private string? _meldung;
+
+    protected override void OnParametersSet()
+    {
+        _mitgliederSortiert = Mitglieder.OrderBy(m => m.Benutzername, StringComparer.CurrentCultureIgnoreCase).ToList();
+        StintEinteilungLogik.Sortieren(Stints);
+    }
+
+    private string FahrerName(Guid? id) =>
+        id is null ? "Noch offen" : Mitglieder.FirstOrDefault(m => m.BenutzerId == id)?.Benutzername ?? "Unbekannt";
+
+    private async Task MeldenAsync(string? meldung = null)
+    {
+        _meldung = meldung;
+        StintEinteilungLogik.Sortieren(Stints);
+        await Geaendert.InvokeAsync();
+    }
+
+    private async Task GrenzeAsync(StintZeile stint, int von, int bis)
+    {
+        stint.Von = von;
+        stint.Bis = bis;
+        await MeldenAsync(StintEinteilungLogik.Pruefen(Stints, Rundennummern));
+    }
+
+    private async Task FahrerAsync(StintZeile stint, Guid? fahrerId)
+    {
+        stint.FahrerId = fahrerId;
+        await MeldenAsync(_meldung);
+    }
+
+    private async Task AlleFahrerAsync(Guid? fahrerId)
+    {
+        foreach (var s in Stints)
+            s.FahrerId = fahrerId;
+        await MeldenAsync(_meldung);
+    }
+
+    private async Task NeuAbAsync()
+    {
+        if (_neuAb is not { } runde)
+            return;
+        var fehler = StintEinteilungLogik.NeuAb(Stints, runde, Rundennummern);
+        if (fehler is null)
+            _neuAb = null;
+        await MeldenAsync(fehler);
+    }
+
+    private async Task ZusammenlegenAsync(StintZeile stint)
+    {
+        StintEinteilungLogik.MitNaechstemZusammenlegen(Stints, stint);
+        await MeldenAsync(StintEinteilungLogik.Pruefen(Stints, Rundennummern));
+    }
+
+    private async Task EntfernenAsync(StintZeile stint)
+    {
+        Stints.Remove(stint);
+        await MeldenAsync(StintEinteilungLogik.Pruefen(Stints, Rundennummern));
+    }
+}

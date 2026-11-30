@@ -1,0 +1,109 @@
+@* Fahrzeug der Organisation zur Session hinzufügen. Ergebnis: SessionFahrzeugDto. *@
+@inject RenndatenApi Api
+@inject StammdatenApi Stammdaten
+
+<MudDialog>
+    <DialogContent>
+        @if (_fahrzeuge is null)
+        {
+            <Laden />
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                @if (Auswahl.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">
+                        Kein weiteres Fahrzeug verfügbar. Fahrzeuge und Leihkarts werden unter
+                        <MudLink Href="fahrzeuge" Color="Color.Secondary">Fahrzeuge</MudLink> angelegt.
+                    </MudAlert>
+                }
+                else
+                {
+                    <MudSelect T="Guid" @bind-Value="_fahrzeugId" Label="Fahrzeug" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter"
+                               ToStringFunc="Name">
+                        @foreach (var f in Auswahl)
+                        {
+                            <MudSelectItem T="Guid" Value="f.Id">
+                                <div class="d-flex align-center gap-2">
+                                    <MudIcon Icon="@RennAnzeige.FahrzeugIcon(f.Typ)" Size="Size.Small" />
+                                    <span>@f.Name</span>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Beschreibung(f)</MudText>
+                                </div>
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                @if (_fahrzeuge.Any(f => f.Typ == FahrzeugTyp.Leihkart && f.StreckeId != StreckeId && !VorhandeneFahrzeugIds.Contains(f.Id)))
+                {
+                    <MudSwitch @bind-Value="_alleLeihkarts" Color="Color.Secondary" Label="Auch Leihkarts anderer Strecken anzeigen" />
+                }
+                @if (_fehler is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()" Size="Size.Large">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Large" Disabled="_laeuft || _fahrzeugId == Guid.Empty"
+                   OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Hinzufügen
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid OrganisationId { get; set; }
+    [Parameter, EditorRequired] public Guid VeranstaltungId { get; set; }
+    [Parameter, EditorRequired] public Guid SessionId { get; set; }
+
+    /// <summary>Strecke der Veranstaltung: nur Leihkarts dieser Bahn werden standardmäßig angeboten.</summary>
+    [Parameter] public Guid? StreckeId { get; set; }
+
+    [Parameter] public IReadOnlyCollection<Guid> VorhandeneFahrzeugIds { get; set; } = [];
+
+    private List<FahrzeugDto>? _fahrzeuge;
+    private Guid _fahrzeugId;
+    private bool _alleLeihkarts;
+    private string? _fehler;
+    private bool _laeuft;
+
+    private List<FahrzeugDto> Auswahl => (_fahrzeuge ?? [])
+        .Where(f => !VorhandeneFahrzeugIds.Contains(f.Id))
+        .Where(f => f.Typ != FahrzeugTyp.Leihkart || _alleLeihkarts || f.StreckeId == StreckeId)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var ergebnis = await Stammdaten.FahrzeugeAsync(OrganisationId);
+        _fehler = ergebnis.Fehler;
+        _fahrzeuge = ergebnis.Wert ?? [];
+        if (Auswahl.Count == 1)
+            _fahrzeugId = Auswahl[0].Id;
+    }
+
+    private string Name(Guid id) => _fahrzeuge?.FirstOrDefault(f => f.Id == id)?.Name ?? "";
+
+    private static string Beschreibung(FahrzeugDto f) =>
+        RennAnzeige.Fahrzeugtyp(f.Typ) + (f.Klasse is null ? "" : $" · {f.Klasse}");
+
+    private async Task SpeichernAsync()
+    {
+        _laeuft = true;
+        var ergebnis = await Api.FahrzeugHinzufuegenAsync(OrganisationId, VeranstaltungId, SessionId, _fahrzeugId);
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+}

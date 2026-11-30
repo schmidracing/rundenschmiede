@@ -1,0 +1,19 @@
+@* Zeiten einfügen für ein Fahrzeug der Session: Vorschau, Stints, Fahrer, speichern. Ergebnis: SessionFahrzeugDto. *@
+
+<MudDialog>
+    <DialogContent>
+        <RundenVorschau Pfad="Pfad" Mitglieder="Mitglieder" BisherigeRunden="BisherigeRunden" StandardFahrerId="StandardFahrerId"
+                        OnGespeichert="Gespeichert" OnAbbrechen="() => MudDialog.Cancel()" />
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SessionFahrzeugPfad Pfad { get; set; } = null!;
+    [Parameter] public IReadOnlyList<MitgliedDto> Mitglieder { get; set; } = [];
+    [Parameter] public int BisherigeRunden { get; set; }
+    [Parameter] public Guid? StandardFahrerId { get; set; }
+
+    private void Gespeichert(SessionFahrzeugDto fahrzeug) => MudDialog.Close(DialogResult.Ok(fahrzeug));
+}

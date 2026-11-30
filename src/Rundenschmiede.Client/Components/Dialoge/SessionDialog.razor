@@ -1,0 +1,149 @@
+@* Session anlegen oder ändern: Art, Name, Datum + Uhrzeit, Wetter, Temperaturen, Feld-Bestzeit, Notizen. *@
+@inject RenndatenApi Api
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <div>
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Art</MudText>
+                <MudToggleGroup T="SessionArt" @bind-Value="_art" Color="Color.Secondary" Outlined="true" CheckMark="false" FixedContent="true">
+                    @foreach (var art in Enum.GetValues<SessionArt>())
+                    {
+                        <MudToggleItem Value="art" Text="@RennAnzeige.Art(art)" />
+                    }
+                </MudToggleGroup>
+            </div>
+
+            <MudTextField @bind-Value="_name" Label="Name (optional)" Variant="Variant.Outlined" MaxLength="100"
+                          Placeholder="z. B. Lauf 1" />
+
+            <div class="d-flex flex-wrap gap-3">
+                <MudDatePicker @bind-Date="_datum" Label="Datum" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined"
+                               PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" Style="min-width:150px" Class="flex-1" />
+                <MudTimePicker @bind-Time="_uhrzeit" Label="Uhrzeit" AmPm="false" Variant="Variant.Outlined"
+                               PickerVariant="PickerVariant.Dialog" Style="min-width:120px" Class="flex-1" />
+            </div>
+
+            <MudTextField @bind-Value="_wetter" Label="Wetter" Variant="Variant.Outlined" MaxLength="100"
+                          Placeholder="z. B. sonnig, trocken" />
+
+            <div class="d-flex flex-wrap gap-3">
+                <MudNumericField T="decimal?" @bind-Value="_luft" Label="Luft" Variant="Variant.Outlined" HideSpinButtons="true"
+                                 InputMode="@(InputMode.@decimal)" Adornment="Adornment.End" AdornmentText="°C" Class="flex-1" Style="min-width:120px" />
+                <MudNumericField T="decimal?" @bind-Value="_asphalt" Label="Asphalt" Variant="Variant.Outlined" HideSpinButtons="true"
+                                 InputMode="@(InputMode.@decimal)" Adornment="Adornment.End" AdornmentText="°C" Class="flex-1" Style="min-width:120px" />
+            </div>
+
+            <MudTextField @bind-Value="_feldBestzeit" Label="Feld-Bestzeit (optional)" Variant="Variant.Outlined"
+                          InputMode="@(InputMode.@decimal)" Placeholder="1:02.345" Class="zeit"
+                          HelperText="Schnellste Runde des ganzen Feldes, z. B. 1:02.345 oder 62,345." />
+
+            <MudTextField @bind-Value="_notizen" Label="Notizen" Variant="Variant.Outlined" Lines="3" Sizing="InputSizing.Auto" MaxLength="2000" />
+
+            @if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_fehler</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_laeuft" OnClick="SpeichernAsync">
+            @if (_laeuft)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Session is null ? "Anlegen" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid OrganisationId { get; set; }
+    [Parameter, EditorRequired] public Guid VeranstaltungId { get; set; }
+
+    /// <summary>Bestehende Session zum Ändern, null zum Anlegen.</summary>
+    [Parameter] public SessionDetailDto? Session { get; set; }
+
+    /// <summary>Vorschlag für das Datum einer neuen Session (z. B. Beginn der Veranstaltung).</summary>
+    [Parameter] public DateOnly? StandardDatum { get; set; }
+
+    /// <summary>Vorschlag für die Art einer neuen Session.</summary>
+    [Parameter] public SessionArt StandardArt { get; set; } = SessionArt.Training;
+
+    private SessionArt _art;
+    private string? _name;
+    private DateTime? _datum;
+    private TimeSpan? _uhrzeit;
+    private string? _wetter;
+    private decimal? _luft;
+    private decimal? _asphalt;
+    private string? _feldBestzeit;
+    private string? _notizen;
+    private string? _fehler;
+    private bool _laeuft;
+
+    protected override void OnInitialized()
+    {
+        if (Session is { } s)
+        {
+            var lokal = DateTime.SpecifyKind(s.Datum, DateTimeKind.Utc).ToLocalTime();
+            _art = s.Art;
+            _name = s.Name;
+            _datum = lokal.Date;
+            _uhrzeit = lokal.TimeOfDay;
+            _wetter = s.Wetter;
+            _luft = s.LuftTemperatur;
+            _asphalt = s.AsphaltTemperatur;
+            _feldBestzeit = s.FeldBestzeitMs is { } f ? Zeitformat.Formatieren(f) : null;
+            _notizen = s.Notizen;
+        }
+        else
+        {
+            var jetzt = DateTime.Now;
+            var heute = DateOnly.FromDateTime(jetzt);
+            _art = StandardArt;
+            // Heute, wenn die Veranstaltung gerade läuft bzw. kein Vorschlag da ist, sonst deren Beginn
+            var tag = StandardDatum is { } d && d != heute ? d : heute;
+            _datum = tag.ToDateTime(TimeOnly.MinValue);
+            _uhrzeit = new TimeSpan(jetzt.Hour, jetzt.Minute, 0);
+        }
+    }
+
+    private async Task SpeichernAsync()
+    {
+        var feld = string.IsNullOrWhiteSpace(_feldBestzeit) ? null : _feldBestzeit.Trim();
+        _fehler = (_datum is null ? "Bitte ein Datum angeben." : null)
+                  ?? (feld is not null && !Zeitformat.TryParse(feld, out _)
+                      ? $"Feld-Bestzeit „{feld}“ ist keine gültige Rundenzeit (z. B. 1:02.345)." : null);
+        if (_fehler is not null)
+            return;
+
+        var lokal = DateTime.SpecifyKind(_datum!.Value.Date + (_uhrzeit ?? TimeSpan.Zero), DateTimeKind.Local);
+        var anfrage = new SessionSpeichernAnfrage(
+            _art,
+            Leer(_name),
+            lokal.ToUniversalTime(),
+            Leer(_wetter),
+            _luft,
+            _asphalt,
+            Leer(_notizen),
+            FeldBestzeitMs: null,
+            FeldBestzeit: feld);
+
+        _laeuft = true;
+        var ergebnis = Session is null
+            ? await Api.SessionAnlegenAsync(OrganisationId, VeranstaltungId, anfrage)
+            : await Api.SessionAendernAsync(OrganisationId, VeranstaltungId, Session.Id, anfrage);
+        _laeuft = false;
+
+        if (ergebnis.Erfolgreich)
+            MudDialog.Close(DialogResult.Ok(ergebnis.Wert!));
+        else
+            _fehler = ergebnis.Fehler;
+    }
+
+    private static string? Leer(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}

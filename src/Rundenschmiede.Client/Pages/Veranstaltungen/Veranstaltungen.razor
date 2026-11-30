@@ -1,72 +1,200 @@
 @page "/veranstaltungen"
+@implements IDisposable
+@inject OrgAuswahl OrgAuswahl
+@inject RenndatenApi Api
+@inject OrganisationApi OrgApi
+@inject AktuellerBenutzer Benutzer
 @inject NavigationManager Navigation
+@inject IDialogService Dialoge
+@inject IBrowserViewportService Viewport
+@inject ISnackbar Snackbar
 
 <PageTitle>Veranstaltungen · Rundenschmiede</PageTitle>
 
 <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-4">
     <MudText Typo="Typo.h4">Veranstaltungen</MudText>
-    <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" Disabled="true">
-        Neue Veranstaltung
-    </MudButton>
+    @if (DarfAnlegen)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" Size="Size.Large"
+                   OnClick="AnlegenAsync" Disabled="_laden">
+            Neue Veranstaltung
+        </MudButton>
+    }
 </div>
 
-<VorschauHinweis />
-
-<MudTable T="BeispielVeranstaltung" Items="_gefiltert" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="1"
-          OnRowClick="ZeileGeklickt" RowClass="cursor-pointer">
-    <ToolBarContent>
-        <MudTextField @bind-Value="_suche" Placeholder="Suchen (Name, Strecke, Team)" Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="mt-0" />
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>Datum</MudTh>
-        <MudTh>Veranstaltung</MudTh>
-        <MudTh>Strecke</MudTh>
-        <MudTh>Team</MudTh>
-        <MudTh>Fahrzeug</MudTh>
-        <MudTh Style="text-align:right">Sessions</MudTh>
-        <MudTh Style="text-align:right">Meine Bestzeit</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="Datum">@Zeitraum(context)</MudTd>
-        <MudTd DataLabel="Veranstaltung"><b>@context.Name</b></MudTd>
-        <MudTd DataLabel="Strecke">@context.Strecke</MudTd>
-        <MudTd DataLabel="Team">@context.Team</MudTd>
-        <MudTd DataLabel="Fahrzeug">@FahrzeugText(context.Fahrzeugtyp)</MudTd>
-        <MudTd DataLabel="Sessions" Style="text-align:right">@context.AnzahlSessions</MudTd>
-        <MudTd DataLabel="Meine Bestzeit" Style="text-align:right" Class="zeit">
-            @(context.MeineBestzeitMs is { } best ? Zeitformat.Formatieren(best) : "–")
-        </MudTd>
-    </RowTemplate>
-    <NoRecordsContent>
-        <MudText>Keine Veranstaltungen gefunden.</MudText>
-    </NoRecordsContent>
-</MudTable>
+@if (OrgAuswahl.AktuelleId is null && !_laden)
+{
+    <MudAlert Severity="Severity.Info">Du bist noch in keiner Organisation. Lass dich von einem Org-Admin einladen.</MudAlert>
+}
+else if (_laden)
+{
+    <Laden />
+}
+else if (_fehler is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_fehler</MudAlert>
+    <MudButton Variant="Variant.Outlined" OnClick="() => LadenAsync()">Erneut versuchen</MudButton>
+}
+else
+{
+    <MudTable T="VeranstaltungListeDto" Items="_gefiltert" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="1"
+              OnRowClick="ZeileGeklickt" RowClass="cursor-pointer">
+        <ToolBarContent>
+            <div class="d-flex flex-wrap gap-3 flex-grow-1">
+                @if (_teams.Count > 1)
+                {
+                    <MudSelect T="Guid" Value="_teamFilter" ValueChanged="TeamFilterAsync" Label="Team" Dense="true"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" AnchorOrigin="Origin.BottomCenter" Style="min-width:180px">
+                        <MudSelectItem T="Guid" Value="Guid.Empty">Alle Teams</MudSelectItem>
+                        @foreach (var team in _teams)
+                        {
+                            <MudSelectItem T="Guid" Value="team.Id">@team.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                <MudTextField @bind-Value="_suche" Placeholder="Suchen (Name, Strecke)" Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-0" Style="min-width:180px" />
+            </div>
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>Datum</MudTh>
+            <MudTh>Veranstaltung</MudTh>
+            <MudTh>Strecke</MudTh>
+            <MudTh>Team</MudTh>
+            <MudTh Style="text-align:right">Sessions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Datum" Class="zeit">@RennAnzeige.Zeitraum(context.Von, context.Bis)</MudTd>
+            <MudTd DataLabel="Veranstaltung"><b>@context.Name</b></MudTd>
+            <MudTd DataLabel="Strecke">@context.StreckeName</MudTd>
+            <MudTd DataLabel="Team">
+                <span class="d-inline-flex align-center gap-1">
+                    <span class="farbe-punkt" style="background-color:@(context.TeamFarbe ?? "transparent")"></span>
+                    @context.TeamName
+                </span>
+            </MudTd>
+            <MudTd DataLabel="Sessions" Style="text-align:right">@context.AnzahlSessions</MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>@LeerText</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
 
 @code {
+    private List<VeranstaltungListeDto> _liste = [];
+    private List<TeamDto> _teams = [];
+    private Guid _teamFilter = Guid.Empty;
     private string _suche = "";
+    private bool _laden = true;
+    private string? _fehler;
+    private int _ladeNr;
 
-    private IEnumerable<BeispielVeranstaltung> _gefiltert =>
-        Beispieldaten.Veranstaltungen.Where(v => string.IsNullOrWhiteSpace(_suche)
+    private bool DarfAnlegen => OrgAuswahl.AktuelleId is { } orgId && RennAnzeige.DarfVeranstaltungAnlegen(Benutzer, orgId);
+
+    private string LeerText =>
+        _liste.Count > 0 ? "Keine Veranstaltungen gefunden."
+        : DarfAnlegen ? "Noch keine Veranstaltungen. Lege die erste an."
+        : "Noch keine Veranstaltungen sichtbar.";
+
+    private IEnumerable<VeranstaltungListeDto> _gefiltert =>
+        _liste.Where(v => string.IsNullOrWhiteSpace(_suche)
             || v.Name.Contains(_suche, StringComparison.CurrentCultureIgnoreCase)
-            || v.Strecke.Contains(_suche, StringComparison.CurrentCultureIgnoreCase)
-            || v.Team.Contains(_suche, StringComparison.CurrentCultureIgnoreCase));
+            || v.StreckeName.Contains(_suche, StringComparison.CurrentCultureIgnoreCase)
+            || v.TeamName.Contains(_suche, StringComparison.CurrentCultureIgnoreCase));
 
-    private static string Zeitraum(BeispielVeranstaltung v) =>
-        v.Von == v.Bis ? v.Von.ToString("dd.MM.yyyy") : $"{v.Von:dd.MM.}–{v.Bis:dd.MM.yyyy}";
-
-    private static string FahrzeugText(FahrzeugTyp typ) => typ switch
+    protected override async Task OnInitializedAsync()
     {
-        FahrzeugTyp.Leihkart => "Leihkart",
-        FahrzeugTyp.EigenesKart => "Kart",
-        FahrzeugTyp.Auto => "Auto",
-        _ => typ.ToString(),
-    };
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        await LadenAsync();
+    }
 
-    private void ZeileGeklickt(TableRowClickEventArgs<BeispielVeranstaltung> e)
+    private async void BeiOrgWechsel()
     {
-        // Skizze: nur die Beispiel-Session ist hinterlegt
-        if (e.Item?.Id == Beispieldaten.WachauringId)
-            Navigation.NavigateTo($"veranstaltungen/{Beispieldaten.WachauringId}/sessions/{Beispieldaten.RennenWachauringId}");
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                _teamFilter = Guid.Empty;
+                await LadenAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception)
+        {
+            // Seite wurde inzwischen verlassen
+        }
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    private async Task LadenAsync(bool mitSpinner = true)
+    {
+        var nr = ++_ladeNr;
+        if (OrgAuswahl.AktuelleId is not { } orgId)
+        {
+            _laden = false;
+            return;
+        }
+
+        if (mitSpinner)
+            _laden = true;
+        _fehler = null;
+
+        var listeAufgabe = Api.VeranstaltungenAsync(orgId, _teamFilter == Guid.Empty ? null : _teamFilter);
+        var teamsAufgabe = OrgApi.TeamsAsync(orgId);
+        var liste = await listeAufgabe;
+        var teams = await teamsAufgabe;
+        if (nr != _ladeNr)
+            return; // inzwischen andere Organisation gewählt
+
+        _fehler = liste.Fehler;
+        _liste = liste.Wert ?? [];
+        // Teams nur für Filter und Anlegen: ein Fehler hier blockiert die Liste nicht
+        _teams = (teams.Wert ?? []).OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _laden = false;
+    }
+
+    private async Task TeamFilterAsync(Guid teamId)
+    {
+        _teamFilter = teamId;
+        await LadenAsync(mitSpinner: false);
+    }
+
+    private void ZeileGeklickt(TableRowClickEventArgs<VeranstaltungListeDto> e)
+    {
+        if (e.Item is { } v)
+            Navigation.NavigateTo($"veranstaltungen/{v.Id}");
+    }
+
+    private async Task AnlegenAsync()
+    {
+        if (OrgAuswahl.AktuelleId is not { } orgId)
+            return;
+
+        // Org-Admin: alle Teams. Teamleiter: nur die eigenen Teams.
+        var teams = Benutzer.IstOrgAdmin(orgId)
+            ? _teams
+            : _teams.Where(t => Benutzer.HatRolle(t.Id, TeamRolle.Teamleiter)).ToList();
+        if (teams.Count == 0)
+        {
+            Snackbar.Add("Es gibt kein Team, für das du Veranstaltungen anlegen darfst.", Severity.Info);
+            return;
+        }
+
+        var parameter = new DialogParameters<VeranstaltungDialog>
+        {
+            { x => x.OrganisationId, orgId },
+            { x => x.Teams, teams },
+            { x => x.StandardTeamId, _teamFilter == Guid.Empty ? null : _teamFilter },
+        };
+        var dialog = await Dialoge.ShowAsync<VeranstaltungDialog>("Neue Veranstaltung", parameter, await RennDialoge.OptionenAsync(Viewport));
+        if (await DialogStandard.ErgebnisAsync<VeranstaltungDto>(dialog) is not { } neu)
+            return;
+
+        Snackbar.Add($"Veranstaltung „{neu.Name}“ angelegt.", Severity.Success);
+        Navigation.NavigateTo($"veranstaltungen/{neu.Id}");
     }
 }

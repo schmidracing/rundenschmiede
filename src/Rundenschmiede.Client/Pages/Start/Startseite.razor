@@ -1,12 +1,13 @@
 @page "/"
+@implements IDisposable
 @inject AktuellerBenutzer Benutzer
+@inject OrgAuswahl OrgAuswahl
+@inject RenndatenApi Api
 
 <PageTitle>Start · Rundenschmiede</PageTitle>
 
 <MudText Typo="Typo.h4" Class="mb-1">Hallo @Benutzer.Daten?.Benutzername</MudText>
 <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">Deine letzten Rennen und Bestzeiten auf einen Blick.</MudText>
-
-<VorschauHinweis />
 
 <MudGrid Spacing="3">
     <MudItem xs="12" md="7">
@@ -19,25 +20,39 @@
                     <MudButton Href="veranstaltungen" Size="Size.Small" Color="Color.Secondary">Alle</MudButton>
                 </CardHeaderActions>
             </MudCardHeader>
-            <MudList T="string" Dense="true" Class="pt-0">
-                @foreach (var v in Beispieldaten.Veranstaltungen.Take(4))
-                {
-                    <MudListItem T="string" Href="@VeranstaltungLink(v)" Icon="@FahrzeugIcon(v.Fahrzeugtyp)">
-                        <div class="d-flex justify-space-between align-center gap-2">
-                            <div>
-                                <MudText Typo="Typo.body1">@v.Name</MudText>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                    @v.Strecke · @v.Von.ToString("dd.MM.yyyy") · @v.Team
-                                </MudText>
+            @if (_laden)
+            {
+                <Laden />
+            }
+            else if (_fehler is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="ma-3">@_fehler</MudAlert>
+            }
+            else if (_veranstaltungen.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 pb-4">Noch keine Veranstaltungen.</MudText>
+            }
+            else
+            {
+                <MudList T="string" Dense="true" Class="pt-0">
+                    @foreach (var v in _veranstaltungen)
+                    {
+                        <MudListItem T="string" Href="@($"veranstaltungen/{v.Id}")" Icon="@Icons.Material.Filled.Flag">
+                            <div class="d-flex justify-space-between align-center gap-2">
+                                <div>
+                                    <MudText Typo="Typo.body1">@v.Name</MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        @v.StreckeName · @RennAnzeige.Zeitraum(v.Von, v.Bis) · @v.TeamName
+                                    </MudText>
+                                </div>
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                                    @v.AnzahlSessions @(v.AnzahlSessions == 1 ? "Session" : "Sessions")
+                                </MudChip>
                             </div>
-                            @if (v.MeineBestzeitMs is { } best)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="zeit">@Zeitformat.Formatieren(best)</MudChip>
-                            }
-                        </div>
-                    </MudListItem>
-                }
-            </MudList>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
         </MudCard>
     </MudItem>
 
@@ -48,6 +63,11 @@
                     <MudText Typo="Typo.h6">Meine Bestzeiten pro Strecke</MudText>
                 </CardHeaderContent>
             </MudCardHeader>
+            <div class="px-3">
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Icon="@Icons.Material.Filled.Science">
+                    <b>Beispieldaten.</b> Die echten Bestzeiten kommen mit der Auswertung.
+                </MudAlert>
+            </div>
             <MudSimpleTable Dense="true" Hover="true" Elevation="0">
                 <thead>
                     <tr>
@@ -73,14 +93,52 @@
 </MudGrid>
 
 @code {
-    private static string VeranstaltungLink(BeispielVeranstaltung v) =>
-        v.Id == Beispieldaten.WachauringId
-            ? $"veranstaltungen/{v.Id}/sessions/{Beispieldaten.RennenWachauringId}"
-            : "veranstaltungen";
+    private List<VeranstaltungListeDto> _veranstaltungen = [];
+    private bool _laden = true;
+    private string? _fehler;
+    private int _ladeNr;
 
-    internal static string FahrzeugIcon(FahrzeugTyp typ) => typ switch
+    protected override async Task OnInitializedAsync()
     {
-        FahrzeugTyp.Auto => Icons.Material.Filled.DirectionsCar,
-        _ => Icons.Material.Filled.SportsMotorsports,
-    };
+        OrgAuswahl.Geaendert += BeiOrgWechsel;
+        await OrgAuswahl.BereitAsync();
+        await LadenAsync();
+    }
+
+    private async void BeiOrgWechsel()
+    {
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                await LadenAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception)
+        {
+            // Seite wurde inzwischen verlassen
+        }
+    }
+
+    public void Dispose() => OrgAuswahl.Geaendert -= BeiOrgWechsel;
+
+    private async Task LadenAsync()
+    {
+        var nr = ++_ladeNr;
+        if (OrgAuswahl.AktuelleId is not { } orgId)
+        {
+            _veranstaltungen = [];
+            _laden = false;
+            return;
+        }
+
+        _laden = true;
+        var ergebnis = await Api.VeranstaltungenAsync(orgId);
+        if (nr != _ladeNr)
+            return; // inzwischen andere Organisation gewählt
+        _fehler = ergebnis.Fehler;
+        _veranstaltungen = (ergebnis.Wert ?? []).Take(5).ToList();
+        _laden = false;
+    }
 }
