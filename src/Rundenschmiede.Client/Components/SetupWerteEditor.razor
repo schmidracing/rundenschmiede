@@ -1,22 +1,34 @@
 @*
     Setup-Werte bearbeiten oder anzeigen: alle Felder gruppiert nach Gruppe, mit Einheit.
+    Gemeinsame Darstellung für Setup-Vorlagen (FahrzeugDetail) und das Setup pro Stint (StintSetupEditor).
     Werte sind Text (z. B. „1,25“), leere Felder bedeuten „kein Wert“.
-    Wird für Setup-Vorlagen genutzt und taugt auch für das Setup pro Stint:
-    mit Vergleichswerten (z. B. vorheriger Stint oder geladene Vorlage) werden geänderte Felder hervorgehoben.
+
+    Hervorhebung:
+    - Vergleichswerte (z. B. vorheriger Stint oder gespeicherter Stand der Vorlage): abweichende Felder orange,
+      Hilfetext „<VergleichBezeichnung>: <Wert>“
+    - GespeicherteWerte (optional, zusätzlich): ungespeicherte Änderungen blau, Hilfetext „geändert, noch nicht gespeichert“
+    Der Zurücksetzen-Knopf pro Feld setzt zuerst auf den gespeicherten Wert, sonst auf den Vergleichswert zurück.
 
     Das Wörterbuch Werte wird direkt geändert (leere Werte werden entfernt), danach kommt WertGeaendert.
 *@
+
+@{
+    var anders = SetupWerte.Abweichend(Vergleichswerte, Werte);
+    var ungespeichert = NurLesen ? new HashSet<Guid>() : SetupWerte.Abweichend(GespeicherteWerte, Werte);
+    var gruppen = SetupWerte.Gruppiert(Felder.Where(f =>
+        !(NurLesen && LeereAusblenden) || SetupWerte.Wert(Werte, f.Id) is not null || anders.Contains(f.Id)));
+}
 
 @if (Felder.Count == 0)
 {
     <MudAlert Severity="Severity.Info" Dense="true">Für diesen Fahrzeugtyp gibt es keine Setup-Felder.</MudAlert>
 }
-else if (SichtbareGruppen.Count == 0)
+else if (gruppen.Count == 0)
 {
     <MudText Typo="Typo.body2" Color="Color.Secondary">Keine Setup-Werte eingetragen.</MudText>
 }
 
-@foreach (var gruppe in SichtbareGruppen)
+@foreach (var gruppe in gruppen)
 {
     <MudPaper Outlined="true" Class="pa-3 mb-3">
         <MudText Typo="Typo.subtitle1" Class="mb-2"><b>@gruppe.Name</b></MudText>
@@ -25,23 +37,28 @@ else if (SichtbareGruppen.Count == 0)
             {
                 // Rohwert anzeigen (nicht getrimmt), sonst verschluckt die Eingabe Leerzeichen beim Tippen
                 var wert = Werte.GetValueOrDefault(feld.Id);
-                var geaendert = IstGeaendert(feld.Id);
+                var istAnders = anders.Contains(feld.Id);
+                var istUngespeichert = ungespeichert.Contains(feld.Id);
+                var hatEinheit = !string.IsNullOrWhiteSpace(feld.Einheit);
                 <MudItem xs="12" sm="6" md="4">
-                    <div class="d-flex align-start gap-1"
-                         style="@(geaendert ? "border-left:4px solid var(--mud-palette-warning);padding-left:6px;border-radius:2px" : "")">
+                    <div class="d-flex align-start gap-1">
                         <MudTextField T="string" Value="@wert" ValueChanged="v => AendernAsync(feld.Id, v)"
                                       Label="@feld.Name" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                      Immediate="true" ReadOnly="NurLesen" MaxLength="200" Class="flex-grow-1"
-                                      Adornment="@(string.IsNullOrEmpty(feld.Einheit) ? Adornment.None : Adornment.End)"
+                                      Immediate="true" ReadOnly="NurLesen" MaxLength="200"
+                                      Class="@($"flex-grow-1 {(istAnders ? "setup-anders" : istUngespeichert ? "setup-geaendert" : "")}")"
+                                      InputMode="@(hatEinheit ? InputMode.@decimal : InputMode.text)"
+                                      Adornment="@(hatEinheit ? Adornment.End : Adornment.None)"
                                       AdornmentText="@feld.Einheit"
-                                      HelperText="@(geaendert ? $"{VergleichBezeichnung}: {Wert(Vergleichswerte, feld.Id) ?? "–"}" : null)"
+                                      HelperText="@HilfeText(feld.Id, istAnders, istUngespeichert)"
                                       Placeholder="@(NurLesen ? "–" : null)"
                                       autocomplete="off" />
-                        @if (geaendert && !NurLesen)
+                        @if (!NurLesen && (istUngespeichert || istAnders))
                         {
-                            <MudTooltip Text="@($"Zurück auf {VergleichBezeichnung}")">
+                            var ziel = istUngespeichert ? SetupWerte.Wert(GespeicherteWerte, feld.Id) : SetupWerte.Wert(Vergleichswerte, feld.Id);
+                            var text = istUngespeichert ? $"Zurück auf gespeicherten Wert: {ziel ?? "leer"}" : $"Zurück auf {VergleichBezeichnung}: {ziel ?? "leer"}";
+                            <MudTooltip Text="@text">
                                 <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small" Class="mt-2"
-                                               OnClick="() => AendernAsync(feld.Id, Wert(Vergleichswerte, feld.Id))"
+                                               OnClick="() => AendernAsync(feld.Id, ziel)"
                                                aria-label="@($"{feld.Name} zurücksetzen")" />
                             </MudTooltip>
                         }
@@ -60,40 +77,38 @@ else if (SichtbareGruppen.Count == 0)
     [Parameter, EditorRequired] public Dictionary<Guid, string?> Werte { get; set; } = [];
 
     /// <summary>
-    /// Optional: Werte zum Vergleich (z. B. vorheriger Stint, geladene Vorlage, gespeicherter Stand).
-    /// Felder, deren Wert davon abweicht, werden markiert und zeigen den Vergleichswert an.
+    /// Optional: Werte zum Vergleich (z. B. vorheriger Stint, gespeicherter Stand einer Vorlage).
+    /// Felder, deren Wert davon abweicht, werden hervorgehoben und zeigen den Vergleichswert an.
     /// </summary>
     [Parameter] public IReadOnlyDictionary<Guid, string?>? Vergleichswerte { get; set; }
 
-    /// <summary>Beschriftung des Vergleichswerts, z. B. „vorher“ oder „Stint 1“.</summary>
+    /// <summary>Beschriftung des Vergleichswerts im Hilfetext, z. B. „vorher“ oder „gespeichert“.</summary>
     [Parameter] public string VergleichBezeichnung { get; set; } = "vorher";
+
+    /// <summary>
+    /// Optional: gespeicherter Stand, wenn <see cref="Vergleichswerte"/> etwas anderes ist (z. B. vorheriger Stint).
+    /// Ungespeicherte Änderungen werden dann zusätzlich markiert und lassen sich pro Feld zurücksetzen.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string?>? GespeicherteWerte { get; set; }
 
     /// <summary>Nur anzeigen, nicht bearbeiten.</summary>
     [Parameter] public bool NurLesen { get; set; }
 
-    /// <summary>Nur bei <see cref="NurLesen"/>: Felder ohne Wert (und ohne Änderung) ausblenden.</summary>
+    /// <summary>Nur bei <see cref="NurLesen"/>: Felder ohne Wert (und ohne Unterschied) ausblenden.</summary>
     [Parameter] public bool LeereAusblenden { get; set; }
 
     /// <summary>Nach jeder Änderung eines Werts (Wert null = Feld geleert). <see cref="Werte"/> ist dann schon aktualisiert.</summary>
     [Parameter] public EventCallback<SetupWertAenderung> WertGeaendert { get; set; }
 
-    private sealed record Gruppe(string Name, List<SetupFeldDto> Felder);
-
-    private List<Gruppe> SichtbareGruppen =>
-        Felder
-            .Where(f => !(NurLesen && LeereAusblenden) || Wert(Werte, f.Id) is not null || IstGeaendert(f.Id))
-            .OrderBy(f => f.Reihenfolge)
-            .GroupBy(f => string.IsNullOrWhiteSpace(f.Gruppe) ? "Sonstiges" : f.Gruppe.Trim())
-            .Select(g => new Gruppe(g.Key, g.ToList()))
-            .ToList(); // GroupBy behält die Reihenfolge des ersten Felds jeder Gruppe
-
-    /// <summary>Wert normalisiert: getrimmt, leer = null.</summary>
-    public static string? Wert(IReadOnlyDictionary<Guid, string?>? werte, Guid feldId) =>
-        werte is not null && werte.TryGetValue(feldId, out var w) && !string.IsNullOrWhiteSpace(w) ? w.Trim() : null;
-
-    private bool IstGeaendert(Guid feldId) =>
-        Vergleichswerte is not null
-        && !string.Equals(Wert(Werte, feldId), Wert(Vergleichswerte, feldId), StringComparison.Ordinal);
+    private string? HilfeText(Guid feldId, bool istAnders, bool istUngespeichert)
+    {
+        var teile = new List<string>(2);
+        if (istAnders)
+            teile.Add($"{VergleichBezeichnung}: {SetupWerte.Wert(Vergleichswerte, feldId) ?? "leer"}");
+        if (istUngespeichert)
+            teile.Add("geändert, noch nicht gespeichert");
+        return teile.Count == 0 ? null : string.Join(" · ", teile);
+    }
 
     private async Task AendernAsync(Guid feldId, string? wert)
     {
