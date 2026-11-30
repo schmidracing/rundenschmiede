@@ -63,6 +63,7 @@ Paketversionen: Microsoft.* auf **10.0.15** (11.x braucht .NET 11, das ist nicht
 ## Zusammenarbeit (Orchestrator und Subagents)
 
 - Arbeit läuft in Teilen laut `docs/ARBEITSPLAN.md`. Jeder Subagent bekommt einen klar abgegrenzten Teil und eigene Dateien
-- **Subagents committen nicht.** Sie melden am Ende die geänderten Dateien und was sie gemacht haben. Der Orchestrator prüft (`dotnet build`, `dotnet test`) und macht **nach jedem Teil einen Commit**
-- Commit-Nachrichten auf Deutsch: Erste Zeile `<Bereich>: <was>`, danach eine Liste der Änderungen
-- Vor einem Commit müssen Build und alle Tests grün sein
+- Parallele Subagents arbeiten je in einem **eigenen Git-Worktree**, damit sich parallele Builds nicht gegenseitig die `obj/`-Ordner sperren. Im Worktree zuerst `dotnet tool restore`
+- **Pro Teil genau ein Commit** im Worktree, wenn Build und alle Tests grün sind. Der Orchestrator prüft und übernimmt ihn per `git cherry-pick` auf `main`. Subagents pushen und mergen nie
+- Commit-Nachrichten auf Deutsch: Erste Zeile `<Teil>: <was>` (z. B. `1A Login und Rollen: ...`), danach eine Liste der Änderungen, am Ende die Zeile `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+- Keine Migrationen in Subagents (siehe Datenmodell). Modelländerungen im Abschlussbericht melden
