@@ -8,17 +8,21 @@ using Rundenschmiede.Api.Data;
 namespace Rundenschmiede.Tests.Infrastruktur;
 
 /// <summary>
-/// Startet die echte API im Speicher mit einer frischen SQLite-In-Memory-Datenbank.
-/// Pro Testklasse eine Instanz (IClassFixture) oder pro Test neu erzeugen für volle Isolation.
+/// Startet die echte API im Speicher mit einer frischen SQLite-Datenbank in einer temporären Datei.
+/// Jede Anfrage bekommt wie in Produktion ihre eigene Verbindung, dadurch sind auch
+/// gleichzeitige Aufrufe realistisch testbar (eine gemeinsame In-Memory-Verbindung ist nicht threadsicher).
+/// Pro Test neu erzeugen (using var app = new TestApp()), die Datei wird beim Dispose gelöscht.
 /// </summary>
 public class TestApp : WebApplicationFactory<Program>
 {
-    private readonly SqliteConnection _verbindung = new("DataSource=:memory:");
+    private readonly string _datei = Path.Combine(Path.GetTempPath(), $"rundenschmiede-test-{Guid.NewGuid():N}.db");
 
-    public TestApp()
+    private string Verbindung => new SqliteConnectionStringBuilder
     {
-        _verbindung.Open();
-    }
+        DataSource = _datei,
+        Pooling = false, // sonst bleibt die Datei nach dem Test gesperrt
+        DefaultTimeout = 30,
+    }.ToString();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,11 +31,14 @@ public class TestApp : WebApplicationFactory<Program>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
-            services.AddDbContext<AppDbContext>(o => o.UseSqlite(_verbindung));
+            services.AddDbContext<AppDbContext>(o => o.UseSqlite(Verbindung));
 
             using var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();
-            scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Database.EnsureCreated();
+            // WAL: Lesen blockiert Schreiben nicht, wie später auf dem Server
+            db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
         });
     }
 
@@ -46,7 +53,12 @@ public class TestApp : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) _verbindung.Dispose();
+        if (!disposing) return;
+        foreach (var endung in new[] { "", "-wal", "-shm" })
+        {
+            try { File.Delete(_datei + endung); }
+            catch (IOException) { /* Aufräumen ist best effort */ }
+        }
     }
 }
 

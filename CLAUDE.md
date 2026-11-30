@@ -36,11 +36,12 @@ Paketversionen: Microsoft.* auf **10.0.15** (11.x braucht .NET 11, das ist nicht
 | `RundenParser` | `Shared/Import/` | Text/CSV → Runden + Fehlerliste |
 | `StintVorschlag`, `Kennzahlen`, `Rangliste`, `BestzeitVergleich` | `Shared/Auswertung/` | Stint-Grenzen, Kennzahlen, Rangliste |
 | `SetupLogik` | `Shared/Setup/` | Übernahme vom vorherigen Stint, Vorlage laden, Unterschiede |
+| `AuswertungDienst` | `Api/Auswertung/` | Rangliste, Vergleich (Kandidaten, Auswahl), Stint-Vergleich mit Setup-Unterschieden, meine Veranstaltungen/Strecken/Fortschritt. „Dieselbe Veranstaltung“ = andere Teams derselben Org, gleiche Strecke, überlappender Zeitraum |
 | `RenndatenDienst` | `Api/Renndaten/` | Fachlogik Veranstaltung/Session/Runden/Stints/Setup ohne Rechteprüfung, Besitzer Organisation **oder** Benutzer (für das Logbuch wiederverwenden). `RenndatenFehler` → ProblemDetails |
 | `SetupFelderStart`, `SetupStartvorlage` | `Api/Data/`, `Shared/Setup/` | Startvorlage der Setup-Felder anlegen (`SicherstellenAsync(db, typ, orgId?, benutzerId?)`) |
 | DTO-Verträge | `Shared/Dtos/*Dtos.cs` | Jede Datei hat oben einen Kommentarblock mit allen Endpunkten und Statuscodes. Client-Dienste bauen dagegen |
 | `TestDaten` | `tests/.../Infrastruktur/TestDaten.cs` | `app.Benutzer("x").Rolle(team, TeamRolle.Fahrer).EinloggenAsync()`, `OrganisationAnlegenAsync`, `TeamAnlegenAsync`, `LesenAsync<T>()` |
-| `TestDatenStammdaten`, `TestDatenRenndaten` | `tests/.../Infrastruktur/` | Strecke, Fahrzeug, Setup-Feld/-Vorlage, Veranstaltung, Session, Runden, Stints anlegen. `RennSzenarioAsync()` liefert ein komplettes Szenario mit eingeloggten Konten je Rolle |
+| `TestDatenStammdaten`, `TestDatenRenndaten`, `TestDatenAuswertung` | `tests/.../Infrastruktur/` | Strecke, Fahrzeug, Setup-Feld/-Vorlage, Veranstaltung, Session, Runden, Stints anlegen. `RennSzenarioAsync()` liefert ein komplettes Szenario mit eingeloggten Konten je Rolle |
 | Client-Dienste | `Client/Services/` | `AuthApi`, `AdminApi`, `OrganisationApi`, `ApiErgebnis<T>`/`ApiAufruf`, `Zwischenablage`, `Anzeige` (Datum/Rollen-Texte) |
 | `OrgAuswahl`, `AktuellerBenutzer`, `AuthZustand` | `Client/Services/` | Gewählte Organisation (Event `Geaendert`), Rollen, Login-Status. `<NurOrgAdmin>`-Komponente |
 | `Beispieldaten` | `Client/Services/Beispieldaten.cs` | Nur für Skizzen. Beim Bauen echter Seiten ersetzen und `<VorschauHinweis />` entfernen |
@@ -68,6 +69,7 @@ DateTime wird zentral als UTC gespeichert und gelesen (Konverter im `AppDbContex
   - `/api/organisationen/{orgId}/*`: Daten einer Organisation
   - `/api/logbuch/*`: privates Logbuch des eingeloggten Benutzers
   - `/api/strecken/*`: Strecken
+  - `/api/ich/*`: persönliche Auswertung des eingeloggten Fahrers über alle Organisationen (Teamrennen + Logbuch)
 - Rechte **immer** über den zentralen Berechtigungsdienst prüfen (`Api/Auth/`), nie verstreut im Controller nachbauen. Kein Zugriff: 404, wenn das Objekt fremd ist (Organisationen sehen sich nicht). 403, wenn man es sehen, aber nicht bearbeiten darf
 - Fehler als `ProblemDetails` mit deutscher Meldung
 - Gesperrte Organisation: Mitglieder haben keinen Zugriff mehr
@@ -80,7 +82,7 @@ DateTime wird zentral als UTC gespeichert und gelesen (Konverter im `AppDbContex
 
 **Tests**
 - Jede Rechte-Regel und jede Rechenfunktion bekommt Tests
-- API-Tests mit `TestApp` (echte HTTP-Aufrufe, Cookies). Daten über `app.MitDb(...)` vorbereiten
+- API-Tests mit `TestApp` (echte HTTP-Aufrufe, Cookies, temporäre SQLite-Datei mit eigener Verbindung pro Anfrage). Daten über `app.MitDb(...)` vorbereiten
 - Vor neuen Test-Hilfen prüfen, ob es sie in `Infrastruktur/` schon gibt. Erweiterungsmethoden mit gleichem Namen in zwei Dateien brechen den Build (ist bei 2B/2C passiert)
 
 ## Zusammenarbeit (Orchestrator und Subagents)
