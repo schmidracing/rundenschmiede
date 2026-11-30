@@ -7,6 +7,18 @@ namespace Rundenschmiede.Shared.Dtos;
 //   GET  /api/auth/ich                                       -> 200 AktuellerBenutzerDto | 401
 //   GET  /api/einladungen/{token}                            -> 200 EinladungInfoDto | 404 (unbekannt/abgelaufen/angenommen)
 //   POST /api/einladungen/annehmen       EinladungAnnehmenAnfrage -> 200 AktuellerBenutzerDto (eingeloggt) | 400 ProblemDetails
+//
+// Ergänzt in Teil 1A ("Passwort vergessen" läuft über den Org-Admin, Konzept Kap. 4):
+//   POST /api/organisationen/{orgId}/mitglieder/{benutzerId}/passwort-zuruecksetzen
+//                                                            -> 200 PasswortResetLinkDto | 401
+//                                                               | 403 (kein Org-Admin; oder das Konto ist Plattform-Admin oder
+//                                                                      gehört auch zu einer Organisation, in der man nicht Admin ist)
+//                                                               | 404 (fremde Organisation oder kein Mitglied)
+//   POST /api/auth/passwort-zuruecksetzen PasswortZuruecksetzenAnfrage (anonym)
+//                                                            -> 204 | 400 ProblemDetails (Link ungültig/abgelaufen, Passwort zu schwach)
+//
+// Fehler kommen als ProblemDetails, die deutsche Meldung steht in Title und Detail.
+// Abgelehnte Einladung beim Annehmen (unbekannt, abgelaufen, schon verwendet, widerrufen): 400.
 
 public record LoginAnfrage(string Email, string Passwort);
 
@@ -29,3 +41,11 @@ public record EinladungInfoDto(string Email, string OrganisationName, bool Konto
 
 /// <param name="Benutzername">Nur nötig, wenn noch kein Konto existiert.</param>
 public record EinladungAnnehmenAnfrage(string Token, string? Benutzername, string Passwort);
+
+/// <summary>Link zum Zurücksetzen des Passworts, den der Org-Admin manuell weitergibt.</summary>
+/// <param name="Link">Relativer Pfad <c>/passwort-zuruecksetzen?email=...&amp;token=...</c> (Werte URL-kodiert).</param>
+/// <param name="GueltigBis">Bis wann der Link gilt (UTC).</param>
+public record PasswortResetLinkDto(string Link, DateTime GueltigBis);
+
+/// <summary>Neues Passwort setzen. Email und Token kommen aus dem Link.</summary>
+public record PasswortZuruecksetzenAnfrage(string Email, string Token, string NeuesPasswort);
